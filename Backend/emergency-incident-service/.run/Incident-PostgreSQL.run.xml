@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Incident (PostgreSQL)" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="com.najda.incident.EmergencyIncidentServiceApplication" />
+    <module name="emergency-incident-service" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
