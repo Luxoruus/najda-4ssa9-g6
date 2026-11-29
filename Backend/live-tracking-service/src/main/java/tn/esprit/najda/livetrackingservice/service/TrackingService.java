@@ -17,6 +17,7 @@ import tn.esprit.najda.livetrackingservice.repository.AmbulanceTrackerRepository
 import tn.esprit.najda.livetrackingservice.repository.LocationHistoryRepository;
 import tn.esprit.najda.livetrackingservice.repository.PatientTrackerRepository;
 import tn.esprit.najda.livetrackingservice.websocket.LiveTrackingWebSocketHandler;
+import tn.esprit.najda.livetrackingservice.messaging.TrackingEventPublisher;
 
 import java.time.Instant;
 import java.util.List;
@@ -34,6 +35,7 @@ public class TrackingService {
     private final RouteCalculationService routeCalculationService;
     private final LiveTrackingWebSocketHandler webSocketHandler;
     private final MongoTemplate mongoTemplate;
+    private final TrackingEventPublisher eventPublisher;
 
     @Value("${tracking.geofence.arrival-radius-meters:50.0}")
     private double arrivalRadiusMeters;
@@ -210,10 +212,13 @@ public class TrackingService {
                 saved.getLastUpdatedAt()
         ));
 
-        // Milestone 4 RabbitMQ hooks:
-        // 1. Always publish PositionUpdated
-        // 2. If etaChangedSignificantly -> publish EtaUpdated
-        // 3. If justArrived -> publish AmbulanceArrived
+        eventPublisher.publishPositionUpdated(saved);
+        if (etaChangedSignificantly) {
+            eventPublisher.publishEtaUpdated(saved);
+        }
+        if (justArrived) {
+            eventPublisher.publishAmbulanceArrived(saved);
+        }
 
         return toAmbulanceResponse(saved);
     }
