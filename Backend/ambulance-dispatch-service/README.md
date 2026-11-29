@@ -64,9 +64,13 @@ docker build -t najda/ambulance-dispatch .
 ---
 
 ## 4. Captures d'écran (Atelier Eureka / Actuator / CRUD Postman)
+1/ http://localhost:15672
+
 <img width="1782" height="281" alt="image" src="https://github.com/user-attachments/assets/d6cee392-0133-4032-a32f-32fd1eb8fa6f" />
 
+2/ 
 
 <img width="805" height="635" alt="image" src="https://github.com/user-attachments/assets/00d8ae44-6fb8-4f7e-add5-00dbe86f5f1f" />
 
+3/ http://localhost:8085/swagger-ui/index.html?utm_source=chatgpt.com#/1.%20Ambulances/list_2
  **Tests Postman / Swagger** du CRUD ambulances, équipages et affectation d'une mission : est fait avec succes 
