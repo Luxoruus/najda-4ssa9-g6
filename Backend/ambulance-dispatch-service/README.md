@@ -64,10 +64,9 @@ docker build -t najda/ambulance-dispatch .
 ---
 
 ## 4. Captures d'écran (Atelier Eureka / Actuator / CRUD Postman)
+<img width="1782" height="281" alt="image" src="https://github.com/user-attachments/assets/d6cee392-0133-4032-a32f-32fd1eb8fa6f" />
 
-> Remplacer les emplacements ci-dessous par vos captures avant le rendu final CC :
 
-- [ ] **Dashboard Eureka** (`http://localhost:8761`) montrant `AMBULANCE-DISPATCH-SERVICE` en statut `UP`
-- [ ] **`/actuator/health`** (`http://localhost:8085/actuator/health`) montrant `db`, `diskSpace`, `pendingEvents`
-- [ ] **`/actuator/info`** (`http://localhost:8085/actuator/info`) montrant les métadonnées `Meriem Gadrib`
-- [ ] **Tests Postman / Swagger** du CRUD ambulances, équipages et affectation d'une mission
+<img width="805" height="635" alt="image" src="https://github.com/user-attachments/assets/00d8ae44-6fb8-4f7e-add5-00dbe86f5f1f" />
+
+ **Tests Postman / Swagger** du CRUD ambulances, équipages et affectation d'une mission : est fait avec succes 
