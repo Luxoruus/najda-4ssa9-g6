@@ -1,0 +1,22 @@
+package com.najda.healthmonitoring.config;
+
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.info.Contact;
+import io.swagger.v3.oas.models.info.Info;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** Titre et description affichés dans Swagger UI (http://localhost:8082/swagger-ui.html) */
+@Configuration
+public class OpenApiConfig {
+
+    @Bean
+    public OpenAPI healthMonitoringOpenApi() {
+        return new OpenAPI().info(new Info()
+                .title("Najda - Health Monitoring Service")
+                .version("1.0.0")
+                .description("Réception des mesures (pouls, SpO2, température, chute), gestion des appareils "
+                        + "et des seuils vitaux, détection des anomalies et publication des événements RabbitMQ.")
+                .contact(new Contact().name("Samar Zeidi - Najda 4SSA9 Groupe 6")));
+    }
+}
