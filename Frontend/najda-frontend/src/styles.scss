@@ -1,0 +1,97 @@
+@use '@angular/material' as mat;
+
+// Polices intégrées au projet (fonctionne sans accès à Google Fonts)
+@use '@fontsource/roboto/300.css' as roboto-300;
+@use '@fontsource/roboto/400.css' as roboto-400;
+@use '@fontsource/roboto/500.css' as roboto-500;
+@use '@fontsource/roboto/700.css' as roboto-700;
+@use 'material-symbols/outlined.css';
+
+// Thème commun Najda : rouge urgence (Material 3)
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (
+      primary: mat.$red-palette,
+      tertiary: mat.$azure-palette,
+      theme-type: light,
+    ),
+    typography: Roboto,
+    density: 0,
+  ));
+
+  // Couleurs Najda réutilisables dans tous les écrans
+  --najda-danger: #c62828;
+  --najda-warning: #ef6c00;
+  --najda-ok: #2e7d32;
+  --najda-info: #1565c0;
+  --najda-muted: #6b6b6b;
+  --najda-surface: #ffffff;
+  --najda-background: #f6f4f4;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  background: var(--najda-background);
+  color: #1f1f1f;
+}
+
+.page {
+  padding: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+
+  h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 500;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: var(--najda-muted);
+  }
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.empty-state {
+  padding: 32px;
+  text-align: center;
+  color: var(--najda-muted);
+}
+
+.severity {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+
+  &.CRITICAL { background: #fde0e0; color: #8e1b1b; }
+  &.HIGH { background: #ffe6d1; color: #8a3c00; }
+  &.MEDIUM { background: #fff4c2; color: #6b5300; }
+  &.LOW { background: #e3f1e3; color: #1b5e20; }
+}
+
+.full-width {
+  width: 100%;
+}

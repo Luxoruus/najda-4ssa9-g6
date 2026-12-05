@@ -16,12 +16,14 @@ import java.util.List;
 public class DeviceService {
 
     private final DeviceRepository deviceRepository;
+    private final PatientVerifier patientVerifier;
 
     public Device create(DeviceRequest request) {
         if (deviceRepository.existsBySerialNumber(request.serialNumber())) {
             throw new ConflictException("Un appareil avec le numéro de série " + request.serialNumber() + " existe déjà");
         }
-        // TODO : vérifier que la personne existe via OpenFeign (GET /api/patients/{id}) -> 404 sinon
+        // Appel synchrone au Patient Service (404 si la personne n'existe pas)
+        patientVerifier.verifyExists(request.patientId());
         Device device = Device.builder()
                 .serialNumber(request.serialNumber())
                 .patientId(request.patientId())
@@ -46,6 +48,9 @@ public class DeviceService {
         if (!device.getSerialNumber().equals(request.serialNumber())
                 && deviceRepository.existsBySerialNumber(request.serialNumber())) {
             throw new ConflictException("Un appareil avec le numéro de série " + request.serialNumber() + " existe déjà");
+        }
+        if (!request.patientId().equals(device.getPatientId())) {
+            patientVerifier.verifyExists(request.patientId());
         }
         device.setSerialNumber(request.serialNumber());
         device.setPatientId(request.patientId());

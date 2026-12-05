@@ -1,0 +1,89 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Signes vitaux — patient n°{{ patientId() }}</h1>
+      <p>
+        @if (latest(); as m) {
+          Dernière mesure à {{ m.timestamp | date: 'HH:mm:ss' }} · mise à jour automatique toutes les 5 secondes
+        } @else {
+          Mise à jour automatique toutes les 5 secondes
+        }
+      </p>
+    </div>
+    <span class="live"><span class="dot"></span> En direct</span>
+  </div>
+
+  @if (openAlert(); as alert) {
+    <div class="alert-banner" [class]="alert.severity">
+      <mat-icon>warning</mat-icon>
+      <div>
+        <strong>{{ anomalyLabels[alert.type] }}</strong> — {{ alert.details }}
+        <div class="alert-time">Détectée à {{ alert.detectedAt | date: 'HH:mm:ss' }} · secours prévenus</div>
+      </div>
+      <a mat-stroked-button routerLink="/famille/alertes">Voir les alertes</a>
+    </div>
+  }
+
+  @if (unreachable()) {
+    <mat-card appearance="outlined" class="empty-state">
+      <mat-icon>cloud_off</mat-icon>
+      <p>Le service Health Monitoring est injoignable. Vérifiez qu'il est démarré (port 8082).</p>
+    </mat-card>
+  } @else if (!loading() && !latest()) {
+    <mat-card appearance="outlined" class="empty-state">
+      <mat-icon>watch_off</mat-icon>
+      <p>Aucune mesure pour ce patient dans la dernière heure.</p>
+      <a mat-flat-button routerLink="/admin/appareils">Démarrer le simulateur de montre</a>
+    </mat-card>
+  } @else {
+    <div class="card-grid">
+      <app-vital-card label="Fréquence cardiaque" icon="favorite" unit="bpm"
+                      [value]="latest()?.heartRate" [min]="thresholds().minHeartRate" [max]="thresholds().maxHeartRate" />
+      <app-vital-card label="Saturation en oxygène" icon="spo2" unit="%"
+                      [value]="latest()?.spo2" [min]="thresholds().minSpo2" />
+      <app-vital-card label="Température" icon="device_thermostat" unit="°C"
+                      [value]="latest()?.temperature" [min]="thresholds().minTemperature" [max]="thresholds().maxTemperature" />
+      <app-vital-card label="Accélération" icon="directions_walk" unit="g"
+                      [value]="latest()?.acceleration" [max]="3" />
+    </div>
+
+    @if (!thresholds().custom) {
+      <p class="hint">Seuils par défaut — <a routerLink="/admin/seuils">personnaliser les seuils de ce patient</a></p>
+    }
+
+    <div class="charts">
+      <mat-card appearance="outlined" class="chart-card">
+        <h2>Fréquence cardiaque (bpm)</h2>
+        <app-line-chart label="Pouls" color="#c62828" [labels]="labels()" [values]="heartRates()"
+                        [min]="thresholds().minHeartRate" [max]="thresholds().maxHeartRate"
+                        [suggestedMin]="40" [suggestedMax]="160" />
+      </mat-card>
+      <mat-card appearance="outlined" class="chart-card">
+        <h2>SpO2 (%)</h2>
+        <app-line-chart label="SpO2" color="#1565c0" [labels]="labels()" [values]="spo2Values()"
+                        [min]="thresholds().minSpo2" [suggestedMin]="80" [suggestedMax]="100" />
+      </mat-card>
+      <mat-card appearance="outlined" class="chart-card">
+        <h2>Température (°C)</h2>
+        <app-line-chart label="Température" color="#ef6c00" [labels]="labels()" [values]="temperatures()"
+                        [min]="thresholds().minTemperature" [max]="thresholds().maxTemperature"
+                        [suggestedMin]="35" [suggestedMax]="40" />
+      </mat-card>
+      <mat-card appearance="outlined" class="chart-card">
+        <div class="list-head">
+          <h2>Dernières alertes</h2>
+          <a mat-button routerLink="/famille/alertes">Tout voir</a>
+        </div>
+        @for (a of recentAnomalies(); track a.id) {
+          <div class="anomaly">
+            <span class="severity" [class]="a.severity">{{ severityLabels[a.severity] }}</span>
+            <span class="anomaly-type">{{ anomalyLabels[a.type] }}</span>
+            <span class="anomaly-time">{{ a.detectedAt | date: 'dd/MM HH:mm' }}</span>
+          </div>
+        } @empty {
+          <p class="empty-state">Aucune alerte</p>
+        }
+      </mat-card>
+    </div>
+  }
+</div>

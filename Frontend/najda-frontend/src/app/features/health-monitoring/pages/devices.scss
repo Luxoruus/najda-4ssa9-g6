@@ -1,0 +1,67 @@
+.form-card {
+  padding: 16px 16px 4px;
+  margin-bottom: 16px;
+
+  h2 {
+    font-size: 16px;
+    font-weight: 500;
+    margin: 0 0 12px;
+  }
+}
+
+.device-form {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+
+  mat-form-field {
+    flex: 1 1 180px;
+  }
+
+  button {
+    margin-top: 8px;
+  }
+}
+
+.simulation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scenario {
+  width: 190px;
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+}
+
+.play {
+  color: var(--najda-ok);
+}
+
+.stop {
+  color: var(--najda-danger);
+}
+
+.running {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--najda-ok);
+  white-space: nowrap;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--najda-ok);
+  animation: pulse 1.6s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}

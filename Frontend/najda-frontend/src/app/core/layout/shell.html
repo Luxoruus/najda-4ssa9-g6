@@ -1,0 +1,37 @@
+<mat-toolbar class="topbar">
+  <a class="brand" routerLink="/">
+    <mat-icon class="brand-icon">emergency</mat-icon>
+    <span class="brand-name">Najda</span>
+    <span class="brand-tagline">Détection d'urgence pour les personnes âgées</span>
+  </a>
+  <span class="spacer"></span>
+  <mat-form-field class="patient-field" appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Patient n°</mat-label>
+    <input matInput type="number" min="1"
+           [ngModel]="patientContext.patientId()"
+           (ngModelChange)="onPatientChange($event)">
+  </mat-form-field>
+</mat-toolbar>
+
+<mat-sidenav-container class="container">
+  <mat-sidenav mode="side" opened class="sidenav">
+    @for (space of navigation; track space.role) {
+      <div class="space">
+        <div class="space-title">{{ space.title }}</div>
+        <mat-nav-list>
+          @for (link of space.links; track link.path) {
+            <a mat-list-item [routerLink]="link.path" routerLinkActive #rla="routerLinkActive"
+               [activated]="rla.isActive">
+              <mat-icon matListItemIcon>{{ link.icon }}</mat-icon>
+              <span matListItemTitle>{{ link.label }}</span>
+            </a>
+          }
+        </mat-nav-list>
+      </div>
+    }
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <router-outlet />
+  </mat-sidenav-content>
+</mat-sidenav-container>

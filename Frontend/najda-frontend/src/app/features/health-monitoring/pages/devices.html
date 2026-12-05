@@ -1,0 +1,115 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Appareils</h1>
+      <p>Montres, capteurs et simulateurs rattachés aux patients</p>
+    </div>
+  </div>
+
+  <mat-card appearance="outlined" class="form-card">
+    <h2>Enregistrer un appareil</h2>
+    <form [formGroup]="form" (ngSubmit)="create()" class="device-form">
+      <mat-form-field appearance="outline">
+        <mat-label>Numéro de série</mat-label>
+        <input matInput formControlName="serialNumber" placeholder="SIM-002">
+        @if (form.controls.serialNumber.hasError('required')) {
+          <mat-error>Obligatoire</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Patient n°</mat-label>
+        <input matInput type="number" min="1" formControlName="patientId">
+        @if (form.controls.patientId.invalid) {
+          <mat-error>Numéro de patient invalide</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Type</mat-label>
+        <mat-select formControlName="type">
+          @for (t of types; track t) {
+            <mat-option [value]="t">{{ typeLabels[t] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <button mat-flat-button type="submit" [disabled]="saving()">
+        <mat-icon>add</mat-icon> Enregistrer
+      </button>
+    </form>
+  </mat-card>
+
+  <mat-card appearance="outlined">
+    @if (unreachable()) {
+      <p class="empty-state">Le service Health Monitoring est injoignable.</p>
+    } @else {
+      <table mat-table [dataSource]="devices()">
+        <ng-container matColumnDef="serialNumber">
+          <th mat-header-cell *matHeaderCellDef>N° de série</th>
+          <td mat-cell *matCellDef="let d"><strong>{{ d.serialNumber }}</strong></td>
+        </ng-container>
+        <ng-container matColumnDef="patient">
+          <th mat-header-cell *matHeaderCellDef>Patient</th>
+          <td mat-cell *matCellDef="let d">n°{{ d.patientId }}</td>
+        </ng-container>
+        <ng-container matColumnDef="type">
+          <th mat-header-cell *matHeaderCellDef>Type</th>
+          <td mat-cell *matCellDef="let d">{{ typeLabels[d.type] }}</td>
+        </ng-container>
+        <ng-container matColumnDef="lastSeenAt">
+          <th mat-header-cell *matHeaderCellDef>Dernière mesure</th>
+          <td mat-cell *matCellDef="let d">{{ d.lastSeenAt ? (d.lastSeenAt | date: 'dd/MM HH:mm:ss') : '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="active">
+          <th mat-header-cell *matHeaderCellDef>Actif</th>
+          <td mat-cell *matCellDef="let d">
+            <mat-slide-toggle [checked]="d.active" (change)="toggleActive(d, $event.checked)" />
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="simulation">
+          <th mat-header-cell *matHeaderCellDef>Simulateur de montre</th>
+          <td mat-cell *matCellDef="let d">
+            <div class="simulation">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="scenario">
+                <mat-select [value]="scenarioFor(d)" (selectionChange)="chooseScenario(d, $event.value)"
+                            [disabled]="!d.active">
+                  @for (s of scenarios; track s) {
+                    <mat-option [value]="s">{{ scenarioLabels[s] }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              @if (simulations().get(d.id); as sim) {
+                <button mat-icon-button matTooltip="Appliquer le scénario choisi" (click)="startSimulation(d)">
+                  <mat-icon>sync</mat-icon>
+                </button>
+                <button mat-icon-button class="stop" matTooltip="Arrêter" (click)="stopSimulation(d)">
+                  <mat-icon>stop_circle</mat-icon>
+                </button>
+                <span class="running">
+                  <span class="dot"></span>{{ sim.measurementsSent }} mesures
+                </span>
+              } @else {
+                <button mat-icon-button class="play" matTooltip="Démarrer" [disabled]="!d.active"
+                        (click)="startSimulation(d)">
+                  <mat-icon>play_circle</mat-icon>
+                </button>
+              }
+            </div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let d">
+            <button mat-icon-button matTooltip="Supprimer" (click)="remove(d)">
+              <mat-icon>delete</mat-icon>
+            </button>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="empty-state" [attr.colspan]="columns.length">Aucun appareil enregistré</td>
+        </tr>
+      </table>
+    }
+  </mat-card>
+</div>
