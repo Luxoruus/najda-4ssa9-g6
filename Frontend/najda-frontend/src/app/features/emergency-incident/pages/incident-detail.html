@@ -1,0 +1,172 @@
+<div class="page">
+  <a mat-button routerLink="/operateur/incidents" class="back">
+    <mat-icon>arrow_back</mat-icon> Tous les incidents
+  </a>
+
+  @if (error() === 'notfound') {
+    <mat-card appearance="outlined"><p class="empty-state">Incident n°{{ id() }} introuvable.</p></mat-card>
+  } @else if (error() === 'unreachable') {
+    <mat-card appearance="outlined"><p class="empty-state">Le service Incident est injoignable.</p></mat-card>
+  } @else if (view(); as v) {
+    <div class="page-header">
+      <div>
+        <h1>Incident #{{ v.incident.id }} <app-incident-status [status]="v.incident.status" /></h1>
+        <p>Patient n°{{ v.incident.patientId }} · créé le {{ v.incident.createdAt | date: 'dd/MM/yyyy à HH:mm:ss' }}</p>
+      </div>
+      <div class="actions">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="priority">
+          <mat-label>Priorité</mat-label>
+          <mat-select [value]="v.incident.priority" [disabled]="busy() || v.incident.status === 'CLOSED' || v.incident.status === 'CANCELLED'"
+                      (selectionChange)="changePriority($event.value)">
+            @for (p of priorities; track p) {
+              <mat-option [value]="p">{{ priorityLabels[p] }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        @if (cancellable()) {
+          <button mat-stroked-button [disabled]="busy()" (click)="cancel()">
+            <mat-icon>cancel</mat-icon> Annuler
+          </button>
+        }
+        @if (closable()) {
+          <button mat-flat-button [disabled]="busy()" (click)="close()">
+            <mat-icon>task_alt</mat-icon> Clôturer
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (v.incident.status === 'WAITING_AMBULANCE') {
+      <div class="banner warn">
+        <mat-icon>hourglass_top</mat-icon>
+        Aucune ambulance disponible pour le moment : le Dispatch réessaie, une affectation manuelle peut être nécessaire.
+      </div>
+    }
+    @if (v.incident.status === 'CANCELLED') {
+      <div class="banner muted"><mat-icon>cancel</mat-icon> Incident annulé.</div>
+    }
+
+    <mat-card appearance="outlined" class="timeline-card">
+      <ol class="steps">
+        @for (step of steps; track step; let i = $index) {
+          <li [class]="stepState(i)">
+            <span class="dot">
+              @if (stepState(i) === 'done') { <mat-icon>check</mat-icon> } @else { {{ i + 1 }} }
+            </span>
+            <span class="step-label">{{ statusLabels[step] }}</span>
+          </li>
+        }
+      </ol>
+    </mat-card>
+
+    <div class="grid">
+      <mat-card appearance="outlined" class="block">
+        <h2><mat-icon>person</mat-icon> Patient et alerte</h2>
+        <dl>
+          <dt>Patient</dt><dd>n°{{ v.incident.patientId }}</dd>
+          <dt>Motif</dt><dd>{{ v.incident.reason }}</dd>
+          <dt>Priorité</dt><dd><span class="severity" [class]="v.incident.priority">{{ priorityLabels[v.incident.priority] }}</span></dd>
+          <dt>Origine</dt><dd>{{ v.incident.alertId ? 'Alerte n°' + v.incident.alertId : 'Création manuelle' }}</dd>
+          <dt>Position</dt>
+          <dd>
+            @if (v.incident.latitude !== null) {
+              {{ v.incident.latitude | number: '1.4-4' }}, {{ v.incident.longitude | number: '1.4-4' }}
+            } @else { inconnue }
+          </dd>
+        </dl>
+        @if (safeMapUrl(); as url) {
+          <iframe class="map" [src]="url" title="Position du patient" loading="lazy"></iframe>
+        }
+      </mat-card>
+
+      <mat-card appearance="outlined" class="block">
+        <h2><mat-icon>ambulance</mat-icon> Ambulance et hôpital</h2>
+        @if (v.incident.ambulanceId) {
+          <dl>
+            <dt>Ambulance</dt>
+            <dd>
+              {{ v.dispatch?.ambulance?.plateNumber ?? 'n°' + v.incident.ambulanceId }}
+              @if (v.dispatch?.ambulance?.type === 'MEDICALIZED') { <span class="tag">médicalisée</span> }
+            </dd>
+            <dt>Arrivée estimée</dt>
+            <dd>{{ v.incident.etaMinutes !== null ? v.incident.etaMinutes + ' min' : '—' }}</dd>
+            @if (v.dispatch?.distanceToPatientKm !== null && v.dispatch?.distanceToPatientKm !== undefined) {
+              <dt>Distance</dt><dd>{{ v.dispatch!.distanceToPatientKm | number: '1.1-1' }} km</dd>
+            }
+            <dt>Hôpital</dt>
+            <dd>{{ v.dispatch?.hospital?.name ?? (v.incident.hospitalId ? 'n°' + v.incident.hospitalId : 'en cours de choix') }}</dd>
+            <dt>Position en direct</dt>
+            <dd>
+              @if (v.incident.ambulanceLocation?.latitude; as lat) {
+                {{ lat | number: '1.4-4' }}, {{ v.incident.ambulanceLocation!.longitude | number: '1.4-4' }}
+                @if (v.incident.ambulanceLocation!.speed !== null) {
+                  · {{ v.incident.ambulanceLocation!.speed | number: '1.0-0' }} km/h
+                }
+                <span class="hint">mise à jour {{ v.incident.ambulanceLocation!.updatedAt | date: 'HH:mm:ss' }}</span>
+              } @else {
+                <span class="hint">pas encore de position (Live Tracking)</span>
+              }
+            </dd>
+          </dl>
+        } @else {
+          <p class="empty-state">Aucune ambulance affectée pour l'instant.</p>
+        }
+      </mat-card>
+
+      <mat-card appearance="outlined" class="block">
+        <h2><mat-icon>medical_information</mat-icon> Dossier médical</h2>
+        @if (v.incident.medicalRecordAvailable) {
+          <dl>
+            <dt>Groupe sanguin</dt><dd>{{ v.incident.bloodType || '—' }}</dd>
+            <dt>Allergies</dt><dd>{{ v.incident.allergies || 'aucune connue' }}</dd>
+            <dt>Antécédents</dt><dd>{{ v.incident.medicalNotes || '—' }}</dd>
+          </dl>
+        } @else {
+          <p class="empty-state">Dossier indisponible : le service Patient n'a pas répondu à la création de l'incident.</p>
+        }
+      </mat-card>
+
+      <mat-card appearance="outlined" class="block">
+        <h2><mat-icon>history</mat-icon> Historique</h2>
+        <ul class="history">
+          @for (h of history(); track h.changedAt) {
+            <li>
+              <span class="when">{{ h.changedAt | date: 'HH:mm:ss' }}</span>
+              <div>
+                <strong>{{ h.fromStatus ? statusLabels[h.fromStatus] + ' → ' : '' }}{{ statusLabels[h.toStatus] }}</strong>
+                @if (h.reason) { <span class="hint">{{ h.reason }}</span> }
+                @if (h.changedBy) { <span class="hint">par {{ h.changedBy }}</span> }
+              </div>
+            </li>
+          } @empty {
+            <li class="hint">Aucun changement enregistré</li>
+          }
+        </ul>
+      </mat-card>
+
+      <mat-card appearance="outlined" class="block wide">
+        <h2><mat-icon>notifications</mat-icon> Notifications envoyées</h2>
+        @if (v.notifications === null) {
+          <p class="empty-state">Le service Notification est injoignable.</p>
+        } @else {
+          <ul class="notifications">
+            @for (n of v.notifications; track n.id) {
+              <li>
+                <mat-icon [matTooltip]="n.channel">{{ channelIcons[n.channel] }}</mat-icon>
+                <div>
+                  <strong>{{ roleLabels[n.recipientRole] }} · {{ n.title }}</strong>
+                  <span class="hint">{{ n.message }}</span>
+                </div>
+                <span class="when">{{ n.createdAt | date: 'HH:mm:ss' }}</span>
+              </li>
+            } @empty {
+              <li class="hint">Aucune notification pour cet incident</li>
+            }
+          </ul>
+        }
+      </mat-card>
+    </div>
+  } @else {
+    <p class="empty-state">Chargement…</p>
+  }
+</div>

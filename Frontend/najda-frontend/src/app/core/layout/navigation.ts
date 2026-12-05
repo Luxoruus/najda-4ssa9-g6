@@ -23,12 +23,16 @@ export const NAVIGATION: NavSpace[] = [
     links: [
       { label: 'Signes vitaux', path: '/famille/signes-vitaux', icon: 'monitor_heart' },
       { label: 'Alertes', path: '/famille/alertes', icon: 'notifications_active' },
+      { label: 'Messages', path: '/famille/messages', icon: 'sms' },
     ],
   },
   {
     title: 'Opérateur',
     role: 'OPERATOR',
-    links: [{ label: 'Incidents', path: '/operateur', icon: 'emergency' }],
+    links: [
+      { label: 'Incidents', path: '/operateur/incidents', icon: 'emergency' },
+      { label: 'Notifications', path: '/operateur/notifications', icon: 'notifications' },
+    ],
   },
   {
     title: 'Ambulancier',

@@ -3,6 +3,8 @@ import { Routes } from '@angular/router';
 import { Shell } from './core/layout/shell';
 import { Placeholder } from './features/placeholder/placeholder';
 import { ADMIN_MONITORING_ROUTES, FAMILY_ROUTES, SENIOR_ROUTES } from './features/health-monitoring/health-monitoring.routes';
+import { OPERATOR_ROUTES } from './features/emergency-incident/emergency-incident.routes';
+import { FAMILY_NOTIFICATION_ROUTES, OPERATOR_NOTIFICATION_ROUTES } from './features/notifications/notifications.routes';
 
 /**
  * Un espace par rôle (ELDER, FAMILY, OPERATOR, PARAMEDIC, HOSPITAL, ADMIN).
@@ -15,13 +17,8 @@ export const routes: Routes = [
     component: Shell,
     children: [
       { path: 'senior', children: SENIOR_ROUTES },
-      { path: 'famille', children: FAMILY_ROUTES },
-      {
-        path: 'operateur',
-        component: Placeholder,
-        title: 'Opérateur · Najda',
-        data: { title: 'Supervision des incidents', owner: 'Khouloud Sagar', service: 'Emergency (Incident) Service' },
-      },
+      { path: 'famille', children: [...FAMILY_ROUTES, ...FAMILY_NOTIFICATION_ROUTES] },
+      { path: 'operateur', children: [...OPERATOR_ROUTES, ...OPERATOR_NOTIFICATION_ROUTES] },
       {
         path: 'ambulancier',
         component: Placeholder,
