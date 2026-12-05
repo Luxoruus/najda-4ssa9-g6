@@ -26,7 +26,7 @@ public class GatewayRoutesConfig {
                 // Health Monitoring (Samar)
                 .route("health-monitoring-service", r -> r
                         .path("/api/v1/devices/**", "/api/v1/measurements/**", "/api/v1/thresholds/**",
-                                "/api/v1/anomalies/**", "/api/v1/sos")
+                                "/api/v1/anomalies/**", "/api/v1/sos", "/api/v1/simulator/**")
                         .filters(GatewayRoutesConfig::dedupeCors)
                         .uri("lb://health-monitoring-service"))
                 // Emergency (Incident) (Khouloud)
