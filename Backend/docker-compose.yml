@@ -18,7 +18,10 @@ name: najda
 
 x-spring-common: &spring-common
   SPRING_RABBITMQ_HOST: rabbitmq
-  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+  # Adresse d'Eureka passee en JSON pour garder la casse de "defaultZone" : une variable
+  # EUREKA_CLIENT_SERVICEURL_DEFAULTZONE est lue en minuscules et ignoree par Eureka
+  # quand la propriete n'existe pas deja dans application.properties.
+  SPRING_APPLICATION_JSON: '{"eureka":{"client":{"serviceUrl":{"defaultZone":"http://eureka-server:8761/eureka"}}}}'
   JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
 
 x-spring-build: &spring-build
