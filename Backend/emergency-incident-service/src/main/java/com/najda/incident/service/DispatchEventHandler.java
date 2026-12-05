@@ -43,8 +43,10 @@ public class DispatchEventHandler {
             case "PatientTransportStarted" -> IncidentStatus.TRANSPORTING;
             case "PatientDelivered" -> IncidentStatus.AT_HOSPITAL;
             case "EtaUpdated" -> {
-                if (incident.getStatus().isActive()) {
-                    incident.setEtaMinutes(event.etaMinutes());
+                Integer minutes = event.etaMinutes() != null ? event.etaMinutes()
+                        : event.etaSeconds() == null ? null : (event.etaSeconds() + 59) / 60;
+                if (incident.getStatus().isActive() && minutes != null) {
+                    incident.setEtaMinutes(minutes);
                 }
                 yield null;   // pas de changement de statut
             }
