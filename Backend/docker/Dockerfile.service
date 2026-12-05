@@ -1,0 +1,19 @@
+# syntax=docker/dockerfile:1
+#
+# Dockerfile commun a tous les services Spring Boot de Najda (utilise par docker-compose.yml).
+# Le contexte de build est le dossier Backend/ et l'argument SERVICE donne le dossier a compiler.
+# Maven compile le jar dans le conteneur : pas besoin de lancer "mvn package" avant.
+
+FROM maven:3.9-eclipse-temurin-17 AS build
+ARG SERVICE
+WORKDIR /build
+COPY ${SERVICE}/pom.xml .
+COPY ${SERVICE}/src ./src
+# Le depot Maven est garde en cache entre les builds (les services partagent les memes dependances)
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    mvn -q -B package -Dmaven.test.skip=true
+
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+COPY --from=build /build/target/*.jar app.jar
+ENTRYPOINT ["java", "-jar", "app.jar"]

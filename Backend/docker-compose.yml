@@ -1,0 +1,303 @@
+# Najda - lancement de toute la plateforme avec Docker
+#
+#   Infrastructure seule (pour lancer les services depuis IntelliJ) :
+#       docker compose up -d
+#
+#   Plateforme complete (infrastructure + Eureka + Gateway + microservices) :
+#       docker compose --profile apps up -d --build
+#
+#   Arret :
+#       docker compose --profile apps down        (ajouter -v pour effacer les donnees)
+#
+# Les ports exposes sur la machine sont ceux des application.properties de chaque
+# service : on peut donc lancer un service depuis IntelliJ sans rien modifier.
+# Dans Docker, "localhost" designe le conteneur lui-meme : les adresses des bases,
+# de RabbitMQ et d'Eureka sont donc redefinies par variables d'environnement.
+
+name: najda
+
+x-spring-common: &spring-common
+  SPRING_RABBITMQ_HOST: rabbitmq
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+  JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+
+x-spring-build: &spring-build
+  context: .
+  dockerfile: docker/Dockerfile.service
+
+services:
+
+  # ------------------------------------------------------------------
+  # Infrastructure (toujours lancee)
+  # ------------------------------------------------------------------
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"   # console : http://localhost:15672 (guest / guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mongo-health:            # Health Monitoring Service
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-health-data:/data/db
+    healthcheck: &mongo-check
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  postgres-incident:       # Emergency (Incident) Service
+    image: postgres:16
+    environment:
+      POSTGRES_DB: najda_incident
+      POSTGRES_USER: najda
+      POSTGRES_PASSWORD: najda
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-incident-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U najda -d najda_incident"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mysql-hospital:          # Hospital Service
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: hospital_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-hospital-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  postgres-dispatch:       # Ambulance & Dispatch Service (PostGIS)
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: najda_dispatch
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-dispatch-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d najda_dispatch"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mongo-tracking:          # Live Tracking Service
+    image: mongo:7
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo-tracking-data:/data/db
+    healthcheck: *mongo-check
+
+  mongo-notification:      # Notification Service
+    image: mongo:7
+    ports:
+      - "27019:27017"
+    volumes:
+      - mongo-notification-data:/data/db
+    healthcheck: *mongo-check
+
+  # A decommenter quand patient-service sera pousse (adapter le nom de la base)
+  # mysql-patient:
+  #   image: mysql:8.4
+  #   environment:
+  #     MYSQL_ROOT_PASSWORD: root
+  #     MYSQL_DATABASE: najda_patient
+  #   ports:
+  #     - "3306:3306"
+  #   volumes:
+  #     - mysql-patient-data:/var/lib/mysql
+
+  # ------------------------------------------------------------------
+  # Applications (profil "apps")
+  # ------------------------------------------------------------------
+
+  eureka-server:
+    profiles: ["apps"]
+    build:
+      <<: *spring-build
+      args:
+        SERVICE: eureka-server
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8761' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  api-gateway:
+    profiles: ["apps"]
+    build:
+      <<: *spring-build
+      args:
+        SERVICE: api-gateway
+    environment:
+      <<: *spring-common
+    ports:
+      - "8080:8080"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+
+  health-monitoring-service:
+    profiles: ["apps"]
+    build:
+      <<: *spring-build
+      args:
+        SERVICE: health-monitoring-service
+    environment:
+      <<: *spring-common
+      SPRING_MONGODB_URI: mongodb://mongo-health:27017/najda_health_monitoring
+    ports:
+      - "8082:8082"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mongo-health:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  emergency-incident-service:
+    profiles: ["apps"]
+    build:
+      <<: *spring-build
+      args:
+        SERVICE: emergency-incident-service
+    environment:
+      <<: *spring-common
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-incident:5432/najda_incident
+    ports:
+      - "8083:8083"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres-incident:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  hospital-service:
+    profiles: ["apps"]
+    build:
+      <<: *spring-build
+      args:
+        SERVICE: hospital-service
+    environment:
+      <<: *spring-common
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-hospital:3306/hospital_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+    ports:
+      - "8084:8084"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mysql-hospital:
+        condition: service_healthy
+
+  ambulance-dispatch-service:
+    profiles: ["apps"]
+    build:
+      <<: *spring-build
+      args:
+        SERVICE: ambulance-dispatch-service
+    environment:
+      <<: *spring-common
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-dispatch:5432/najda_dispatch
+      RABBITMQ_HOST: rabbitmq
+      EUREKA_URI: http://eureka-server:8761/eureka
+    ports:
+      - "8085:8085"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      postgres-dispatch:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  live-tracking-service:
+    profiles: ["apps"]
+    build:
+      <<: *spring-build
+      args:
+        SERVICE: live-tracking-service
+    environment:
+      <<: *spring-common
+      SPRING_MONGODB_URI: mongodb://mongo-tracking:27017/tracking_db
+    ports:
+      - "8086:8086"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mongo-tracking:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  notification-service:
+    profiles: ["apps"]
+    build:
+      <<: *spring-build
+      args:
+        SERVICE: notification-service
+    environment:
+      <<: *spring-common
+      SPRING_MONGODB_URI: mongodb://mongo-notification:27017/najda_notification
+    ports:
+      - "8087:8087"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      mongo-notification:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # A decommenter quand patient-service sera pousse
+  # patient-service:
+  #   profiles: ["apps"]
+  #   build:
+  #     <<: *spring-build
+  #     args:
+  #       SERVICE: patient-service
+  #   environment:
+  #     <<: *spring-common
+  #     SPRING_DATASOURCE_URL: jdbc:mysql://mysql-patient:3306/najda_patient?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+  #   ports:
+  #     - "8081:8081"
+  #   depends_on:
+  #     eureka-server:
+  #       condition: service_healthy
+
+volumes:
+  mongo-health-data:
+  postgres-incident-data:
+  mysql-hospital-data:
+  postgres-dispatch-data:
+  mongo-tracking-data:
+  mongo-notification-data:
+  # mysql-patient-data:
