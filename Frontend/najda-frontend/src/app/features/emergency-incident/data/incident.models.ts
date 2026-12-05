@@ -82,6 +82,14 @@ export interface DispatchMission {
   etaToHospitalMinutes: number | null;
 }
 
+/** Ambulance disponible (Dispatch Service), proposée pour une affectation manuelle */
+export interface AvailableAmbulance {
+  id: number;
+  plateNumber: string;
+  type: string;
+  baseName: string | null;
+}
+
 /** Statuts pour lesquels l'incident est encore en cours */
 export const ACTIVE_STATUSES: IncidentStatus[] = [
   'OPEN', 'WAITING_AMBULANCE', 'DISPATCHED', 'ON_SITE', 'TRANSPORTING', 'AT_HOSPITAL',
@@ -93,6 +101,8 @@ export const LIFECYCLE: IncidentStatus[] = ['OPEN', 'DISPATCHED', 'ON_SITE', 'TR
 /** Mêmes règles que IncidentStatus.canMoveTo côté service */
 export const canCancel = (s: IncidentStatus) => s === 'OPEN' || s === 'WAITING_AMBULANCE' || s === 'DISPATCHED';
 export const canClose = (s: IncidentStatus) => s === 'ON_SITE' || s === 'AT_HOSPITAL';
+/** Incident encore sans ambulance : l'opérateur peut en affecter une à la main */
+export const needsAmbulance = (s: IncidentStatus) => s === 'OPEN' || s === 'WAITING_AMBULANCE';
 
 export const STATUS_LABELS: Record<IncidentStatus, string> = {
   OPEN: 'Ouvert',

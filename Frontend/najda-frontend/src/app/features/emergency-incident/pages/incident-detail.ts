@@ -13,7 +13,8 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { IncidentApi } from '../data/incident.api';
 import {
-  canCancel, canClose, DispatchMission, Incident, LIFECYCLE, Priority, PRIORITY_LABELS, STATUS_LABELS, StatusHistory,
+  AvailableAmbulance, canCancel, canClose, DispatchMission, Incident, LIFECYCLE, needsAmbulance, Priority,
+  PRIORITY_LABELS, STATUS_LABELS, StatusHistory,
 } from '../data/incident.models';
 import { IncidentStatusChip } from '../components/incident-status';
 import { NotificationApi } from '../../notifications/data/notification.api';
@@ -25,6 +26,8 @@ interface IncidentView {
   history: StatusHistory[];
   dispatch: DispatchMission | null;
   notifications: NajdaNotification[] | null;
+  /** Ambulances proposées tant que l'incident n'en a pas */
+  ambulances: AvailableAmbulance[];
 }
 
 type LoadResult = IncidentView | { error: 'notfound' | 'unreachable' };
@@ -55,6 +58,8 @@ export class IncidentDetail {
   protected readonly priorities = Object.keys(PRIORITY_LABELS) as Priority[];
   protected readonly steps = LIFECYCLE;
   protected readonly busy = signal(false);
+  /** Ambulance choisie pour l'affectation manuelle */
+  protected readonly selectedAmbulance = signal<number | null>(null);
 
   private readonly reload$ = new Subject<void>();
 
@@ -79,6 +84,7 @@ export class IncidentDetail {
 
   protected readonly cancellable = computed(() => !!this.incident() && canCancel(this.incident()!.status));
   protected readonly closable = computed(() => !!this.incident() && canClose(this.incident()!.status));
+  protected readonly assignable = computed(() => !!this.incident() && needsAmbulance(this.incident()!.status));
 
   /** Index de l'étape courante dans la frise (WAITING_AMBULANCE reste sur « Ouvert ») */
   protected readonly currentStep = computed(() => {
@@ -135,6 +141,28 @@ export class IncidentDetail {
     this.run(this.api.close(incident.id, 'Intervention terminée'), 'Incident clôturé');
   }
 
+  protected assign(): void {
+    const incident = this.incident();
+    const ambulanceId = this.selectedAmbulance();
+    if (!incident || ambulanceId === null) {
+      return;
+    }
+    this.busy.set(true);
+    this.api.assignAmbulance(incident, ambulanceId).subscribe({
+      next: () => {
+        this.notify.success('Ambulance affectée : la mission est envoyée à l\'équipe');
+        this.selectedAmbulance.set(null);
+        this.busy.set(false);
+        this.reload$.next();
+      },
+      error: (err) => {
+        this.notify.error(err, 'Impossible d\'affecter cette ambulance');
+        this.busy.set(false);
+        this.reload$.next();
+      },
+    });
+  }
+
   protected stepState(index: number): 'done' | 'current' | 'todo' {
     const current = this.currentStep();
     if (current < 0 || index > current) {
@@ -166,6 +194,9 @@ export class IncidentDetail {
         history: this.api.getHistory(id).pipe(catchError(() => of([] as StatusHistory[]))),
         dispatch: this.api.getDispatch(incident.patientId, id).pipe(catchError(() => of(null))),
         notifications: this.notificationApi.byIncident(id).pipe(catchError(() => of(null))),
+        ambulances: needsAmbulance(incident.status)
+          ? this.api.getAvailableAmbulances().pipe(catchError(() => of([] as AvailableAmbulance[])))
+          : of([] as AvailableAmbulance[]),
       })),
       map((view): LoadResult => view),
       catchError((err) => of<LoadResult>({ error: err?.status === 404 ? 'notfound' : 'unreachable' })),

@@ -38,6 +38,21 @@ h1 {
     background: #ececec;
     color: #555;
   }
+
+  &.assign {
+    flex-wrap: wrap;
+  }
+}
+
+.assign-text {
+  flex: 1 1 280px;
+}
+
+.ambulance-select {
+  width: 300px;
+  --mat-form-field-container-height: 40px;
+  --mat-form-field-container-vertical-padding: 8px;
+  --mat-form-field-outlined-container-color: #fff;
 }
 
 .timeline-card {

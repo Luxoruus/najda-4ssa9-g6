@@ -36,10 +36,31 @@
       </div>
     </div>
 
-    @if (v.incident.status === 'WAITING_AMBULANCE') {
-      <div class="banner warn">
+    @if (assignable()) {
+      <div class="banner warn assign">
         <mat-icon>hourglass_top</mat-icon>
-        Aucune ambulance disponible pour le moment : le Dispatch réessaie, une affectation manuelle peut être nécessaire.
+        <span class="assign-text">
+          @if (v.incident.status === 'WAITING_AMBULANCE') {
+            Le Dispatch n'a trouvé aucune ambulance automatiquement : affectez-en une à la main.
+          } @else {
+            Recherche d'ambulance en cours. Vous pouvez aussi en affecter une à la main.
+          }
+        </span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ambulance-select">
+          <mat-label>Ambulance disponible</mat-label>
+          <mat-select [value]="selectedAmbulance()" (selectionChange)="selectedAmbulance.set($event.value)"
+                      [disabled]="busy() || v.ambulances.length === 0">
+            @for (a of v.ambulances; track a.id) {
+              <mat-option [value]="a.id">
+                {{ a.plateNumber }} · {{ a.type === 'MEDICALIZED' ? 'médicalisée' : 'standard' }}{{ a.baseName ? ' · ' + a.baseName : '' }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <button mat-flat-button [disabled]="busy() || selectedAmbulance() === null || v.incident.latitude === null"
+                (click)="assign()">
+          <mat-icon>ambulance</mat-icon> Affecter
+        </button>
       </div>
     }
     @if (v.incident.status === 'CANCELLED') {

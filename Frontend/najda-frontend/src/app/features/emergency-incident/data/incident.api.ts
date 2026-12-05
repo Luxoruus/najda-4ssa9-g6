@@ -3,7 +3,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
 
 import {
-  Alert, AlertStatus, CreateIncidentRequest, DispatchMission, Incident, IncidentStatus, Priority, StatusHistory,
+  Alert, AlertStatus, AvailableAmbulance, CreateIncidentRequest, DispatchMission, Incident, IncidentStatus, Priority,
+  StatusHistory,
 } from './incident.models';
 
 /**
@@ -57,6 +58,28 @@ export class IncidentApi {
 
   cancelAlert(id: number): Observable<Alert> {
     return this.http.post<Alert>(`${this.base}/alerts/${id}/cancel`, {});
+  }
+
+  // --- Dispatch Service : ambulances disponibles et affectation manuelle ---
+  getAvailableAmbulances(): Observable<AvailableAmbulance[]> {
+    const params = new HttpParams().set('status', 'AVAILABLE');
+    return this.http.get<AvailableAmbulance[]>(`${this.base}/ambulances`, { params });
+  }
+
+  /**
+   * Affectation manuelle (POST /api/v1/dispatches du Dispatch Service).
+   * Le Dispatch publie ensuite AmbulanceAssigned : l'incident passe en DISPATCHED de lui-même.
+   */
+  assignAmbulance(incident: Incident, ambulanceId: number): Observable<unknown> {
+    return this.http.post(`${this.base}/dispatches`, {
+      patientId: incident.patientId,
+      incidentId: incident.id,
+      ambulanceId,
+      pickupLat: incident.latitude,
+      pickupLng: incident.longitude,
+      // le Dispatch ne connaît que MEDIUM, HIGH et CRITICAL
+      severity: incident.priority === 'LOW' ? 'MEDIUM' : incident.priority,
+    });
   }
 
   // --- Mission du Dispatch Service liée à l'incident ---
