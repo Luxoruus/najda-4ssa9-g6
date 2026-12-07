@@ -1,0 +1,138 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Ma mission en cours</h1>
+      <p>Suivi terrain pour l'équipage : patient, hôpital, itinéraire et position GPS</p>
+    </div>
+    <div class="selector-bar">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="amb-select">
+        <mat-label>Ambulance</mat-label>
+        <mat-select [value]="selectedAmbulanceId()" (selectionChange)="selectAmbulance($event.value)">
+          @for (a of ambulances(); track a.id) {
+            <mat-option [value]="a.id">
+              {{ a.plateNumber }} · {{ typeLabels[a.type] }} ({{ a.status === 'BUSY' ? 'en mission' : a.status === 'AVAILABLE' ? 'libre' : 'hors service' }})
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="user-field">
+        <mat-label>Ou ID ambulancier</mat-label>
+        <input matInput placeholder="paramedic-nourhene"
+               [ngModel]="paramedicUserId()" (ngModelChange)="paramedicUserId.set($event)"
+               (keyup.enter)="searchByParamedic()">
+      </mat-form-field>
+
+      <button mat-stroked-button (click)="refresh()">
+        <mat-icon>refresh</mat-icon> Actualiser
+      </button>
+    </div>
+  </div>
+
+  @if (unreachable()) {
+    <mat-card appearance="outlined">
+      <p class="empty-state">Le service Ambulance &amp; Dispatch est injoignable. Vérifiez qu'il est démarré sur le port 8085.</p>
+    </mat-card>
+  } @else if (mission(); as m) {
+    <mat-card appearance="outlined" class="hero-card">
+      <div class="hero-top">
+        <div>
+          <h2>
+            Mission #{{ m.id }}
+            <app-dispatch-status [status]="m.status" />
+            <span class="severity" [class]="m.severity">{{ severityLabels[m.severity] }}</span>
+          </h2>
+          <p class="hint">
+            Assignée le {{ m.assignedAt | date: 'dd/MM/yyyy à HH:mm:ss' }}
+            @if (m.incidentId) { · Incident #{{ m.incidentId }} }
+          </p>
+        </div>
+        <div class="hero-actions">
+          @for (act of nextActions(); track act.status) {
+            <button mat-flat-button [disabled]="busy()" (click)="advanceStatus(act.status)">
+              <mat-icon>{{ act.icon }}</mat-icon> {{ act.label }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <ol class="steps">
+        @for (step of steps; track step; let i = $index) {
+          <li [class]="stepState(i)">
+            <span class="dot">
+              @if (stepState(i) === 'done') { <mat-icon>check</mat-icon> } @else { {{ i + 1 }} }
+            </span>
+            <span class="step-label">{{ statusLabels[step] }}</span>
+          </li>
+        }
+      </ol>
+    </mat-card>
+
+    <div class="grid">
+      <mat-card appearance="outlined" class="block">
+        <h2><mat-icon>person</mat-icon> Patient &amp; dossier médical</h2>
+        <dl>
+          <dt>Patient</dt>
+          <dd>{{ m.patient.fullName || ('Patient #' + m.patientId) }} (n°{{ m.patientId }})</dd>
+          <dt>Téléphone</dt>
+          <dd>{{ m.patient.phone || 'Non renseigné' }}</dd>
+          <dt>Adresse prise en charge</dt>
+          <dd>{{ m.patient.address || 'Coordonnées GPS' }}</dd>
+          <dt>Position patient</dt>
+          <dd>{{ m.pickupLat | number: '1.4-4' }}, {{ m.pickupLng | number: '1.4-4' }}</dd>
+          <dt>Notes médicales</dt>
+          <dd>{{ m.patient.medicalNotes || 'Aucune note disponible' }}</dd>
+        </dl>
+        @if (safeMapUrl(); as url) {
+          <iframe class="map" [src]="url" title="Destination de la mission" loading="lazy"></iframe>
+        }
+      </mat-card>
+
+      <mat-card appearance="outlined" class="block">
+        <h2><mat-icon>local_hospital</mat-icon> Ambulance, hôpital &amp; trajets</h2>
+        <dl>
+          <dt>Ambulance</dt>
+          <dd>
+            <strong>{{ m.ambulance?.plateNumber || '—' }}</strong>
+            @if (m.ambulance) { · {{ typeLabels[m.ambulance.type] }} }
+          </dd>
+          <dt>Hôpital cible</dt>
+          <dd>{{ m.hospital?.name || 'À déterminer' }}</dd>
+          <dt>Trajet patient</dt>
+          <dd>
+            {{ m.distanceToPatientKm !== null ? (m.distanceToPatientKm | number: '1.2-2') + ' km' : '—' }}
+            · ETA {{ m.etaToPatientMinutes !== null ? m.etaToPatientMinutes + ' min' : '—' }}
+          </dd>
+          <dt>Trajet hôpital</dt>
+          <dd>
+            {{ m.distanceToHospitalKm !== null ? (m.distanceToHospitalKm | number: '1.2-2') + ' km' : '—' }}
+            · ETA {{ m.etaToHospitalMinutes !== null ? m.etaToHospitalMinutes + ' min' : '—' }}
+          </dd>
+        </dl>
+
+        <h3><mat-icon>my_location</mat-icon> Mettre à jour ma position GPS</h3>
+        <form [formGroup]="gpsForm" (ngSubmit)="updateGps()" class="gps-form">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Latitude</mat-label>
+            <input matInput type="number" step="0.0001" formControlName="latitude">
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Longitude</mat-label>
+            <input matInput type="number" step="0.0001" formControlName="longitude">
+          </mat-form-field>
+          <button mat-stroked-button type="submit" [disabled]="busy()">
+            <mat-icon>send</mat-icon> Envoyer GPS
+          </button>
+        </form>
+      </mat-card>
+    </div>
+  } @else {
+    <mat-card appearance="outlined">
+      <div class="empty-state">
+        <mat-icon class="empty-icon">ambulance</mat-icon>
+        <p>Aucune mission active pour cette ambulance ou cet ambulancier.</p>
+        <p class="hint">Sélectionnez une ambulance « en mission » ci-dessus ou créez une affectation depuis l'espace Opérateur.</p>
+      </div>
+    </mat-card>
+  }
+</div>

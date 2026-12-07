@@ -31,6 +31,7 @@ export const NAVIGATION: NavSpace[] = [
     role: 'OPERATOR',
     links: [
       { label: 'Incidents', path: '/operateur/incidents', icon: 'emergency' },
+      { label: 'Dispatches', path: '/operateur/dispatches', icon: 'local_shipping' },
       { label: 'Notifications', path: '/operateur/notifications', icon: 'notifications' },
     ],
   },
@@ -50,6 +51,8 @@ export const NAVIGATION: NavSpace[] = [
     links: [
       { label: 'Appareils', path: '/admin/appareils', icon: 'watch' },
       { label: 'Seuils vitaux', path: '/admin/seuils', icon: 'tune' },
+      { label: 'Ambulances', path: '/admin/ambulances', icon: 'airport_shuttle' },
+      { label: 'Équipages', path: '/admin/equipages', icon: 'groups' },
     ],
   },
 ];
