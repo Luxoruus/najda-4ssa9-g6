@@ -1,9 +1,19 @@
 package com.najda.ambulancedispatch;
 
+import com.najda.ambulancedispatch.config.RabbitConfig;
+import com.najda.ambulancedispatch.entity.*;
+import com.najda.ambulancedispatch.event.*;
+import com.najda.ambulancedispatch.exception.ConflictException;
 import com.najda.ambulancedispatch.repository.*;
+import com.najda.ambulancedispatch.service.DispatchService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.Binding;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageProperties;
+import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -11,7 +21,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -36,6 +51,15 @@ class AmbulanceDispatchApiIntegrationTest {
     @Autowired private DispatchRepository dispatchRepository;
     @Autowired private AmbulanceRepository ambulanceRepository;
     @Autowired private CrewRepository crewRepository;
+    @Autowired private DispatchService dispatchService;
+    @Autowired private DispatchEventListener dispatchEventListener;
+    @Autowired private MessageConverter jsonMessageConverter;
+
+    @Autowired @Qualifier("incidentEventsBinding") private Binding incidentEventsBinding;
+    @Autowired @Qualifier("incidentCancelledBinding") private Binding incidentCancelledBinding;
+    @Autowired @Qualifier("incidentClosedBinding") private Binding incidentClosedBinding;
+    @Autowired @Qualifier("trackingEventsBinding") private Binding trackingEventsBinding;
+    @Autowired @Qualifier("arrivalBinding") private Binding arrivalBinding;
 
     @BeforeEach
     void cleanDb() {
@@ -300,5 +324,230 @@ class AmbulanceDispatchApiIntegrationTest {
         mvc.perform(get("/v3/api-docs/0-all"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/v1/dispatches/auto']").exists());
+    }
+
+    @Test
+    void dispatchEventIncludesCoordinatesAndReasonForLiveTracking() throws Exception {
+        long ambId = createAmbulance("SAMU-COORD-01", "MEDICALIZED", 36.8065, 10.1580);
+        createActiveCrew(ambId, "param-coord-01");
+
+        String dispatchJson = mvc.perform(post("/api/v1/dispatches/auto")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "patientId": 101,
+                                  "incidentId": 2001,
+                                  "pickupLat": 36.8190,
+                                  "pickupLng": 10.1650,
+                                  "patientAddress": "Mutuelleville, Tunis",
+                                  "severity": "CRITICAL",
+                                  "requiredSpecialty": "CARDIOLOGY"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long dispatchId = mapper.readTree(dispatchJson).get("id").asLong();
+
+        mvc.perform(patch("/api/v1/dispatches/" + dispatchId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ON_SITE\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(patch("/api/v1/dispatches/" + dispatchId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"TRANSPORTING\"}"))
+                .andExpect(status().isOk());
+
+        String outboxJson = mvc.perform(get("/api/v1/events/outbox").param("patientId", "101"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode events = mapper.readTree(outboxJson);
+
+        JsonNode assignedPayload = null;
+        JsonNode transportPayload = null;
+        for (JsonNode ev : events) {
+            String type = ev.get("eventType").asText();
+            if ("AmbulanceAssigned".equals(type)) {
+                assignedPayload = mapper.readTree(ev.get("payloadJson").asText());
+            } else if ("PatientTransportStarted".equals(type)) {
+                transportPayload = mapper.readTree(ev.get("payloadJson").asText());
+            }
+        }
+        assertNotNull(assignedPayload);
+        assertEquals(36.8065, assignedPayload.get("ambulanceLatitude").asDouble(), 0.0001);
+        assertEquals(10.1580, assignedPayload.get("ambulanceLongitude").asDouble(), 0.0001);
+        assertEquals(36.8190, assignedPayload.get("destinationLatitude").asDouble(), 0.0001);
+        assertEquals(10.1650, assignedPayload.get("destinationLongitude").asDouble(), 0.0001);
+
+        assertNotNull(transportPayload);
+        assertEquals(36.8033, transportPayload.get("destinationLatitude").asDouble(), 0.0001);
+        assertEquals(10.1530, transportPayload.get("destinationLongitude").asDouble(), 0.0001);
+    }
+
+    @Test
+    void rabbitTopologyAndCrossServiceDeserializationWorkCorrectly() {
+        assertEquals(RabbitConfig.INCIDENT_QUEUE, incidentEventsBinding.getDestination());
+        assertEquals("incident.created", incidentEventsBinding.getRoutingKey());
+
+        assertEquals(RabbitConfig.INCIDENT_STATUS_QUEUE, incidentCancelledBinding.getDestination());
+        assertEquals("incident.cancelled", incidentCancelledBinding.getRoutingKey());
+
+        assertEquals(RabbitConfig.INCIDENT_STATUS_QUEUE, incidentClosedBinding.getDestination());
+        assertEquals("incident.closed", incidentClosedBinding.getRoutingKey());
+
+        assertEquals(RabbitConfig.TRACKING_QUEUE, trackingEventsBinding.getDestination());
+        assertEquals("tracking.ambulance.location.updated", trackingEventsBinding.getRoutingKey());
+
+        assertEquals(RabbitConfig.ARRIVAL_QUEUE, arrivalBinding.getDestination());
+        assertEquals("tracking.ambulance.arrived", arrivalBinding.getRoutingKey());
+
+        // Simulate Emergency Incident Service message with foreign __TypeId__ and severity LOW
+        MessageProperties incidentProps = new MessageProperties();
+        incidentProps.setContentType(MessageProperties.CONTENT_TYPE_JSON);
+        incidentProps.setHeader("__TypeId__", "com.najda.incident.event.IncidentEvent");
+        incidentProps.setInferredArgumentType(IncidentCreatedEvent.class);
+        String incidentJson = """
+                {"eventId":"evt-inc-1","eventType":"IncidentCreated","incidentId":501,"patientId":12,
+                 "latitude":36.81,"longitude":10.16,"severity":"LOW","requiredType":"BASIC",
+                 "requiredSpecialty":"CARDIOLOGY","reason":"Chute","occurredAt":"2026-12-06T09:00:00Z"}
+                """;
+        Object convertedCreated = jsonMessageConverter.fromMessage(
+                new Message(incidentJson.getBytes(StandardCharsets.UTF_8), incidentProps));
+        assertInstanceOf(IncidentCreatedEvent.class, convertedCreated);
+        IncidentCreatedEvent createdEvent = (IncidentCreatedEvent) convertedCreated;
+        assertEquals(SeverityLevel.LOW, createdEvent.severity());
+        assertEquals(501L, createdEvent.incidentId());
+
+        MessageProperties statusProps = new MessageProperties();
+        statusProps.setContentType(MessageProperties.CONTENT_TYPE_JSON);
+        statusProps.setHeader("__TypeId__", "com.najda.incident.event.IncidentEvent");
+        statusProps.setInferredArgumentType(IncidentStatusChangedEvent.class);
+        String cancelJson = """
+                {"eventId":"evt-inc-2","eventType":"IncidentCancelled","incidentId":501,"patientId":12,
+                 "reason":"Fausse alerte","occurredAt":"2026-12-06T09:01:00Z"}
+                """;
+        Object convertedCancel = jsonMessageConverter.fromMessage(
+                new Message(cancelJson.getBytes(StandardCharsets.UTF_8), statusProps));
+        assertInstanceOf(IncidentStatusChangedEvent.class, convertedCancel);
+        assertEquals("IncidentCancelled", ((IncidentStatusChangedEvent) convertedCancel).eventType());
+
+        // Simulate Live Tracking Service AmbulanceArrivedEvent (String IDs, destinationId, no targetType)
+        MessageProperties arrivedProps = new MessageProperties();
+        arrivedProps.setContentType(MessageProperties.CONTENT_TYPE_JSON);
+        arrivedProps.setHeader("__TypeId__", "tn.esprit.najda.livetrackingservice.messaging.event.AmbulanceArrivedEvent");
+        arrivedProps.setInferredArgumentType(AmbulanceArrivedEvent.class);
+        String arrivedJson = """
+                {"eventId":"evt-arr-1","eventType":"AmbulanceArrived","ambulanceId":"15","incidentId":"501",
+                 "dispatchId":"88","destinationId":"12","latitude":36.81,"longitude":10.16}
+                """;
+        Object convertedArrived = jsonMessageConverter.fromMessage(
+                new Message(arrivedJson.getBytes(StandardCharsets.UTF_8), arrivedProps));
+        assertInstanceOf(AmbulanceArrivedEvent.class, convertedArrived);
+        AmbulanceArrivedEvent arrivedEvent = (AmbulanceArrivedEvent) convertedArrived;
+        assertEquals(15L, arrivedEvent.ambulanceId());
+        assertEquals(88L, arrivedEvent.dispatchId());
+        assertEquals(501L, arrivedEvent.incidentId());
+        assertNull(arrivedEvent.targetType());
+    }
+
+    @Test
+    void noAmbulancePersistsOutboxAndRetryAndCancellationResolvesRetry() {
+        IncidentCreatedEvent event = new IncidentCreatedEvent(
+                "evt-no-amb-1", 55L, 7777L, 36.81, 10.16, "Tunis",
+                SeverityLevel.LOW, AmbulanceType.BASIC, null);
+
+        assertThrows(ConflictException.class, () -> dispatchService.autoDispatchFromEvent(event));
+
+        assertEquals(1, outboxEventRepository.findByPatientIdOrderByCreatedAtDesc(55L).size());
+        assertEquals("NoAmbulanceAvailable", outboxEventRepository.findByPatientIdOrderByCreatedAtDesc(55L).get(0).getEventType());
+        assertEquals(1, retryRepository.findByIncidentIdAndResolvedFalse(7777L).size());
+
+        // Cancel incident before any ambulance is dispatched -> pending retry must be resolved
+        dispatchEventListener.onIncidentStatusChanged(new IncidentStatusChangedEvent(
+                "evt-cancel-retry-1", "IncidentCancelled", 7777L, 55L, "Fausse alerte"));
+
+        assertTrue(retryRepository.findByIncidentIdAndResolvedFalse(7777L).isEmpty());
+        assertTrue(retryRepository.findAll().get(0).isResolved());
+    }
+
+    @Test
+    void stalePositionFallbackArrivalWithoutTargetTypeAndCrewUnassignRules() throws Exception {
+        long ambId = createAmbulance("SAMU-STALE-01", "BASIC", 36.8065, 10.1580);
+        long crewId = createActiveCrew(ambId, "param-stale-01");
+
+        // Age GPS timestamp to 30 minutes ago -> fallback must still find this AVAILABLE ambulance
+        Ambulance amb = ambulanceRepository.findById(ambId).orElseThrow();
+        amb.setLastPositionAt(Instant.now().minus(30, ChronoUnit.MINUTES));
+        ambulanceRepository.save(amb);
+
+        String dispatchJson = mvc.perform(post("/api/v1/dispatches/auto")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "patientId": 202,
+                                  "incidentId": 8888,
+                                  "pickupLat": 36.8100,
+                                  "pickupLng": 10.1600,
+                                  "severity": "LOW"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ambulance.id").value(ambId))
+                .andExpect(jsonPath("$.severity").value("LOW"))
+                .andReturn().getResponse().getContentAsString();
+        long dispatchId = mapper.readTree(dispatchJson).get("id").asLong();
+
+        // Filter dispatches by incidentId
+        mvc.perform(get("/api/v1/dispatches").param("incidentId", "8888"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id").value(dispatchId));
+
+        // Wrong HOSPITAL arrival while ASSIGNED must NOT transition to ON_SITE
+        dispatchEventListener.onAmbulanceArrived(new AmbulanceArrivedEvent(
+                "evt-hosp-early", ambId, dispatchId, 8888L, "1", 36.81, 10.16, "HOSPITAL"));
+        assertEquals(DispatchStatus.ASSIGNED, dispatchRepository.findById(dispatchId).orElseThrow().getStatus());
+
+        // Live Tracking arrival without targetType while ASSIGNED -> ON_SITE
+        dispatchEventListener.onAmbulanceArrived(new AmbulanceArrivedEvent(
+                "evt-arr-scene", ambId, dispatchId, 8888L, "202", 36.81, 10.16, null));
+        assertEquals(DispatchStatus.ON_SITE, dispatchRepository.findById(dispatchId).orElseThrow().getStatus());
+
+        // Move to TRANSPORTING then arrive without targetType -> AT_HOSPITAL
+        mvc.perform(patch("/api/v1/dispatches/" + dispatchId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"TRANSPORTING\"}"))
+                .andExpect(status().isOk());
+
+        dispatchEventListener.onAmbulanceArrived(new AmbulanceArrivedEvent(
+                "evt-arr-hosp", ambId, dispatchId, 8888L, "1", 36.80, 10.15, null));
+        assertEquals(DispatchStatus.AT_HOSPITAL, dispatchRepository.findById(dispatchId).orElseThrow().getStatus());
+
+        // Cannot unassign crew while ambulance is BUSY
+        mvc.perform(put("/api/v1/crews/" + crewId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Crew Amb Updated",
+                                  "ambulanceId": 0,
+                                  "active": true,
+                                  "members": [{"fullName": "Driver", "role": "DRIVER", "phone": "+216 55 000 001"}]
+                                }
+                                """))
+                .andExpect(status().isConflict());
+
+        // Complete mission -> ambulance becomes AVAILABLE -> unassign crew with ambulanceId=0 succeeds
+        mvc.perform(patch("/api/v1/dispatches/" + dispatchId + "/status")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"COMPLETED\"}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(put("/api/v1/crews/" + crewId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Crew Amb Updated",
+                                  "ambulanceId": 0,
+                                  "active": true,
+                                  "members": [{"fullName": "Driver", "role": "DRIVER", "phone": "+216 55 000 001"}]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ambulanceId").value(nullValue()));
     }
 }

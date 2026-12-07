@@ -2,9 +2,11 @@ package com.najda.ambulancedispatch.event;
 
 import com.najda.ambulancedispatch.config.RabbitConfig;
 import com.najda.ambulancedispatch.entity.Dispatch;
+import com.najda.ambulancedispatch.entity.DispatchStatus;
 import com.najda.ambulancedispatch.entity.OutboxEvent;
 import com.najda.ambulancedispatch.entity.PublishStatus;
 import com.najda.ambulancedispatch.repository.OutboxEventRepository;
+import com.najda.ambulancedispatch.util.GeoUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -32,6 +34,24 @@ public class EventPublisher {
 
     public OutboxEvent publishDispatchEvent(String eventType, String routingKey, Dispatch dispatch, String message) {
         String eventId = UUID.randomUUID().toString();
+        Double ambulanceLat = dispatch.getAmbulance() != null
+                ? GeoUtils.getLatitude(dispatch.getAmbulance().getLocation())
+                : null;
+        Double ambulanceLng = dispatch.getAmbulance() != null
+                ? GeoUtils.getLongitude(dispatch.getAmbulance().getLocation())
+                : null;
+        boolean toHospital = "PatientTransportStarted".equals(eventType)
+                || "PatientDelivered".equals(eventType)
+                || dispatch.getStatus() == DispatchStatus.TRANSPORTING
+                || dispatch.getStatus() == DispatchStatus.AT_HOSPITAL;
+        Double destinationLat = toHospital && dispatch.getHospitalLat() != null
+                ? dispatch.getHospitalLat()
+                : dispatch.getPickupLat();
+        Double destinationLng = toHospital && dispatch.getHospitalLng() != null
+                ? dispatch.getHospitalLng()
+                : dispatch.getPickupLng();
+        String reason = dispatch.getCancelReason() != null ? dispatch.getCancelReason() : message;
+
         DispatchEvent payload = new DispatchEvent(
                 eventId,
                 eventType,
@@ -45,6 +65,11 @@ public class EventPublisher {
                 dispatch.getHospitalName(),
                 dispatch.getStatus(),
                 dispatch.getEtaToPatientMinutes(),
+                ambulanceLat,
+                ambulanceLng,
+                destinationLat,
+                destinationLng,
+                reason,
                 message
         );
         return saveAndPublish(eventId, eventType, routingKey,
@@ -66,6 +91,11 @@ public class EventPublisher {
                 null,
                 null,
                 null,
+                null,
+                null,
+                null,
+                null,
+                message,
                 message
         );
         return saveAndPublish(eventId, "NoAmbulanceAvailable", RabbitConfig.RK_NO_AMBULANCE,

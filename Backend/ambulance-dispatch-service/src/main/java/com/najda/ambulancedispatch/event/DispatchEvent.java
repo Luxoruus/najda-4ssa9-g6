@@ -21,6 +21,11 @@ public record DispatchEvent(
         String hospitalName,
         DispatchStatus status,
         Integer etaMinutes,
+        Double ambulanceLatitude,
+        Double ambulanceLongitude,
+        Double destinationLatitude,
+        Double destinationLongitude,
+        String reason,
         String message
 ) {
 }

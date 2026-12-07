@@ -93,7 +93,7 @@ public class AmbulanceService {
         }
 
         Crew crew = null;
-        if (request.crewId() != null) {
+        if (request.crewId() != null && request.crewId() > 0) {
             crew = crewRepository.findById(request.crewId())
                     .orElseThrow(() -> new ResourceNotFoundException("Crew", request.crewId()));
             if (ambulanceRepository.existsByCrewId(crew.getId())) {
@@ -130,12 +130,19 @@ public class AmbulanceService {
         }
 
         if (request.crewId() != null) {
-            Crew crew = crewRepository.findById(request.crewId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Crew", request.crewId()));
-            if (ambulanceRepository.existsByCrewIdAndIdNot(crew.getId(), id)) {
-                throw new ConflictException("Crew " + crew.getId() + " is already assigned to another ambulance");
+            if (request.crewId() <= 0) {
+                if (ambulance.getStatus() == AmbulanceStatus.BUSY) {
+                    throw new ConflictException("Cannot remove crew from a BUSY ambulance");
+                }
+                ambulance.setCrew(null);
+            } else {
+                Crew crew = crewRepository.findById(request.crewId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Crew", request.crewId()));
+                if (ambulanceRepository.existsByCrewIdAndIdNot(crew.getId(), id)) {
+                    throw new ConflictException("Crew " + crew.getId() + " is already assigned to another ambulance");
+                }
+                ambulance.setCrew(crew);
             }
-            ambulance.setCrew(crew);
         }
 
         ambulance.setPlateNumber(plate);

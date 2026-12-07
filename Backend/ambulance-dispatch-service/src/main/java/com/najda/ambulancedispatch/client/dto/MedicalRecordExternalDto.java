@@ -1,10 +1,14 @@
 package com.najda.ambulancedispatch.client.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record MedicalRecordExternalDto(
         Long id,
-        String groupeSanguin,
+        @JsonAlias("bloodType") String groupeSanguin,
         String allergies,
-        String antecedents,
-        String traitements
+        @JsonAlias("medicalNotes") String antecedents,
+        @JsonAlias("treatments") String traitements
 ) {
 }

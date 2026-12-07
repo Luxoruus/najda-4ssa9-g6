@@ -1,11 +1,15 @@
 package com.najda.ambulancedispatch.client.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record PatientExternalDto(
         Long id,
-        String nom,
-        String prenom,
-        String telephone,
-        String adresse,
+        @JsonAlias("lastName") String nom,
+        @JsonAlias("firstName") String prenom,
+        @JsonAlias("phone") String telephone,
+        @JsonAlias("address") String adresse,
         Double latitude,
         Double longitude
 ) {

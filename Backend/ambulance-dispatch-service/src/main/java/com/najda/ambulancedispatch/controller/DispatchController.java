@@ -35,13 +35,14 @@ public class DispatchController {
     }
 
     @GetMapping
-    @Operation(summary = "Lister et filtrer les missions (status, patientId, ambulanceId, hospitalId)")
+    @Operation(summary = "Lister et filtrer les missions (status, patientId, ambulanceId, hospitalId, incidentId)")
     public List<DispatchResponse> list(
             @RequestParam(required = false) DispatchStatus status,
             @RequestParam(required = false) Long patientId,
             @RequestParam(required = false) Long ambulanceId,
-            @RequestParam(required = false) Long hospitalId) {
-        return dispatchService.search(status, patientId, ambulanceId, hospitalId);
+            @RequestParam(required = false) Long hospitalId,
+            @RequestParam(required = false) Long incidentId) {
+        return dispatchService.search(status, patientId, ambulanceId, hospitalId, incidentId);
     }
 
     @GetMapping("/current")

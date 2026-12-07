@@ -10,4 +10,10 @@ public interface PendingIncidentRetryRepository extends JpaRepository<PendingInc
 
     List<PendingIncidentRetry> findByResolvedFalseAndAttemptsLessThanAndNextRetryAtBefore(
             int maxAttempts, Instant now);
+
+    boolean existsByIncidentIdAndResolvedFalse(Long incidentId);
+
+    List<PendingIncidentRetry> findByIncidentIdAndResolvedFalse(Long incidentId);
+
+    List<PendingIncidentRetry> findByPatientIdAndResolvedFalse(Long patientId);
 }

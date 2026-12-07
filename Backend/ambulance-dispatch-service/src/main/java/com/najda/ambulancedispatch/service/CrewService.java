@@ -50,7 +50,7 @@ public class CrewService {
         validateShiftWindow(shiftStart, shiftEnd);
 
         Ambulance targetAmbulance = null;
-        if (request.ambulanceId() != null) {
+        if (request.ambulanceId() != null && request.ambulanceId() > 0) {
             targetAmbulance = ambulanceRepository.findById(request.ambulanceId())
                     .orElseThrow(() -> new ResourceNotFoundException("Ambulance", request.ambulanceId()));
             if (active && targetAmbulance.getCrew() != null && targetAmbulance.getCrew().isActive()) {
@@ -95,19 +95,34 @@ public class CrewService {
         }
 
         if (request.ambulanceId() != null) {
-            Ambulance target = ambulanceRepository.findById(request.ambulanceId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Ambulance", request.ambulanceId()));
-            if (active && target.getCrew() != null && !target.getCrew().getId().equals(id) && target.getCrew().isActive()) {
-                throw new ConflictException("Ambulance " + target.getId() + " already has another active crew");
+            if (request.ambulanceId() <= 0) {
+                if (crew.getAmbulance() != null) {
+                    if (crew.getAmbulance().getStatus() == AmbulanceStatus.BUSY) {
+                        throw new ConflictException("Cannot unassign crew while its ambulance is BUSY on a dispatch");
+                    }
+                    Ambulance prev = crew.getAmbulance();
+                    prev.setCrew(null);
+                    ambulanceRepository.save(prev);
+                    crew.setAmbulance(null);
+                }
+            } else {
+                Ambulance target = ambulanceRepository.findById(request.ambulanceId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Ambulance", request.ambulanceId()));
+                if (active && target.getCrew() != null && !target.getCrew().getId().equals(id) && target.getCrew().isActive()) {
+                    throw new ConflictException("Ambulance " + target.getId() + " already has another active crew");
+                }
+                if (crew.getAmbulance() != null && !crew.getAmbulance().getId().equals(target.getId())) {
+                    if (crew.getAmbulance().getStatus() == AmbulanceStatus.BUSY) {
+                        throw new ConflictException("Cannot move crew while its current ambulance is BUSY on a dispatch");
+                    }
+                    Ambulance prev = crew.getAmbulance();
+                    prev.setCrew(null);
+                    ambulanceRepository.save(prev);
+                }
+                target.setCrew(crew);
+                ambulanceRepository.save(target);
+                crew.setAmbulance(target);
             }
-            if (crew.getAmbulance() != null && !crew.getAmbulance().getId().equals(target.getId())) {
-                Ambulance prev = crew.getAmbulance();
-                prev.setCrew(null);
-                ambulanceRepository.save(prev);
-            }
-            target.setCrew(crew);
-            ambulanceRepository.save(target);
-            crew.setAmbulance(target);
         }
 
         return DispatchMapper.toCrewResponse(crewRepository.save(crew));

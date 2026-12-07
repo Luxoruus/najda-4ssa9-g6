@@ -30,18 +30,13 @@ public class PendingDispatchRetryScheduler {
         List<PendingIncidentRetry> pending = retryRepository
                 .findByResolvedFalseAndAttemptsLessThanAndNextRetryAtBefore(MAX_ATTEMPTS, Instant.now());
         for (PendingIncidentRetry item : pending) {
+            if (dispatchService.hasActiveDispatch(item.getPatientId())) {
+                item.setResolved(true);
+                retryRepository.save(item);
+                continue;
+            }
             try {
-                dispatchService.autoDispatch(new AutoDispatchRequest(
-                        item.getPatientId(),
-                        item.getIncidentId(),
-                        item.getPickupLat(),
-                        item.getPickupLng(),
-                        item.getPatientAddress(),
-                        item.getSeverity(),
-                        item.getRequiredType(),
-                        item.getRequiredSpecialty(),
-                        null
-                ));
+                dispatchService.tryAutoDispatchForRetry(item);
                 item.setResolved(true);
             } catch (Exception ex) {
                 item.setAttempts(item.getAttempts() + 1);

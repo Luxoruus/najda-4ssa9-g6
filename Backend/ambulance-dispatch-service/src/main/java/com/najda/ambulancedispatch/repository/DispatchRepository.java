@@ -35,11 +35,13 @@ public interface DispatchRepository extends JpaRepository<Dispatch, Long> {
               AND (:patientId IS NULL OR d.patientId = :patientId)
               AND (:ambulanceId IS NULL OR d.ambulance.id = :ambulanceId)
               AND (:hospitalId IS NULL OR d.hospitalId = :hospitalId)
+              AND (:incidentId IS NULL OR d.incidentId = :incidentId)
             ORDER BY d.assignedAt DESC
             """)
     List<Dispatch> search(
             @Param("status") DispatchStatus status,
             @Param("patientId") Long patientId,
             @Param("ambulanceId") Long ambulanceId,
-            @Param("hospitalId") Long hospitalId);
+            @Param("hospitalId") Long hospitalId,
+            @Param("incidentId") Long incidentId);
 }

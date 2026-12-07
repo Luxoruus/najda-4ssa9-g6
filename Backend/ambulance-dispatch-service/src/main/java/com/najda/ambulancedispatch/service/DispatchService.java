@@ -58,7 +58,30 @@ public class DispatchService {
     /**
      * Automatic dispatch (PostGIS 5 -> 10 -> 25 -> 50 km + Hospital Feign + AmbulanceAssigned event).
      */
+    @Transactional(noRollbackFor = ConflictException.class)
     public DispatchResponse autoDispatch(AutoDispatchRequest request) {
+        return autoDispatchInternal(request, true);
+    }
+
+    /**
+     * Retry invoked by PendingDispatchRetryScheduler (does not emit duplicate NoAmbulanceAvailable events).
+     */
+    @Transactional(noRollbackFor = ConflictException.class)
+    public DispatchResponse tryAutoDispatchForRetry(PendingIncidentRetry item) {
+        return autoDispatchInternal(new AutoDispatchRequest(
+                item.getPatientId(),
+                item.getIncidentId(),
+                item.getPickupLat(),
+                item.getPickupLng(),
+                item.getPatientAddress(),
+                item.getSeverity(),
+                item.getRequiredType(),
+                item.getRequiredSpecialty(),
+                null
+        ), false);
+    }
+
+    private DispatchResponse autoDispatchInternal(AutoDispatchRequest request, boolean publishNoAmbulanceEvent) {
         if (dispatchRepository.existsByPatientIdAndStatusIn(request.patientId(), ACTIVE_STATUSES)) {
             throw new ConflictException("Patient " + request.patientId() + " already has an active dispatch");
         }
@@ -73,11 +96,13 @@ public class DispatchService {
 
         Ambulance selected = selectNearestAvailableAmbulance(request.pickupLat(), request.pickupLng(), requiredType);
         if (selected == null) {
-            eventPublisher.publishNoAmbulanceAvailable(
-                    request.patientId(),
-                    request.incidentId(),
-                    "Aucune ambulance disponible dans un rayon de 50 km pour patientId=" + request.patientId()
-            );
+            if (publishNoAmbulanceEvent) {
+                eventPublisher.publishNoAmbulanceAvailable(
+                        request.patientId(),
+                        normalizeId(request.incidentId()),
+                        "Aucune ambulance disponible dans un rayon de 50 km pour patientId=" + request.patientId()
+                );
+            }
             throw new ConflictException("No available ambulance with an active crew found within 50 km");
         }
 
@@ -99,11 +124,16 @@ public class DispatchService {
      * Triggered by IncidentCreated RabbitMQ event. If no ambulance is available,
      * queues a retry every 30s (up to 5 attempts) per Dossier 6.5.
      */
+    @Transactional(noRollbackFor = ConflictException.class)
     public DispatchResponse autoDispatchFromEvent(IncidentCreatedEvent event) {
+        if (event == null || event.patientId() == null || event.latitude() == null || event.longitude() == null) {
+            throw new BadRequestException("IncidentCreatedEvent requires patientId, latitude and longitude");
+        }
+        Long normalizedIncidentId = normalizeId(event.incidentId());
         try {
-            return autoDispatch(new AutoDispatchRequest(
+            return autoDispatchInternal(new AutoDispatchRequest(
                     event.patientId(),
-                    event.incidentId(),
+                    normalizedIncidentId,
                     event.latitude(),
                     event.longitude(),
                     event.address(),
@@ -111,12 +141,15 @@ public class DispatchService {
                     event.requiredType(),
                     event.requiredSpecialty(),
                     null
-            ));
+            ), true);
         } catch (ConflictException ex) {
-            if (!dispatchRepository.existsByPatientIdAndStatusIn(event.patientId(), ACTIVE_STATUSES)) {
+            boolean alreadyActive = dispatchRepository.existsByPatientIdAndStatusIn(event.patientId(), ACTIVE_STATUSES);
+            boolean retryAlreadyQueued = normalizedIncidentId != null
+                    && retryRepository.existsByIncidentIdAndResolvedFalse(normalizedIncidentId);
+            if (!alreadyActive && !retryAlreadyQueued) {
                 PendingIncidentRetry retry = new PendingIncidentRetry();
                 retry.setPatientId(event.patientId());
-                retry.setIncidentId(event.incidentId());
+                retry.setIncidentId(normalizedIncidentId);
                 retry.setPickupLat(event.latitude());
                 retry.setPickupLng(event.longitude());
                 retry.setPatientAddress(event.address());
@@ -172,8 +205,13 @@ public class DispatchService {
     }
 
     @Transactional(readOnly = true)
-    public List<DispatchResponse> search(DispatchStatus status, Long patientId, Long ambulanceId, Long hospitalId) {
-        return dispatchRepository.search(status, patientId, ambulanceId, hospitalId).stream()
+    public boolean hasActiveDispatch(Long patientId) {
+        return patientId != null && dispatchRepository.existsByPatientIdAndStatusIn(patientId, ACTIVE_STATUSES);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DispatchResponse> search(DispatchStatus status, Long patientId, Long ambulanceId, Long hospitalId, Long incidentId) {
+        return dispatchRepository.search(status, patientId, ambulanceId, hospitalId, incidentId).stream()
                 .map(DispatchMapper::toDispatchResponse)
                 .toList();
     }
@@ -369,12 +407,14 @@ public class DispatchService {
     }
 
     public void cancelByIncidentId(Long incidentId, String reason) {
+        resolvePendingRetries(incidentId, null);
         dispatchRepository.findFirstByIncidentIdOrderByAssignedAtDesc(incidentId)
                 .filter(d -> d.getStatus().isActive())
                 .ifPresent(d -> cancel(d.getId(), reason != null ? reason : "Incident annulé"));
     }
 
     public void completeByIncidentId(Long incidentId) {
+        resolvePendingRetries(incidentId, null);
         dispatchRepository.findFirstByIncidentIdOrderByAssignedAtDesc(incidentId)
                 .filter(d -> d.getStatus().isActive())
                 .ifPresent(d -> {
@@ -392,24 +432,67 @@ public class DispatchService {
     }
 
     public void updateAmbulancePosition(Long ambulanceId, double latitude, double longitude) {
+        Instant now = Instant.now();
         ambulanceRepository.findById(ambulanceId).ifPresent(amb -> {
             amb.setLocation(GeoUtils.toPoint(latitude, longitude));
-            amb.setLastPositionAt(Instant.now());
+            amb.setLastPositionAt(now);
             ambulanceRepository.save(amb);
         });
+        dispatchRepository.findFirstByAmbulanceIdAndStatusInOrderByAssignedAtDesc(ambulanceId, ACTIVE_STATUSES)
+                .ifPresent(d -> {
+                    if (d.getStatus() == DispatchStatus.ASSIGNED || d.getStatus() == DispatchStatus.EN_ROUTE) {
+                        double dist = GeoUtils.distanceKm(latitude, longitude, d.getPickupLat(), d.getPickupLng());
+                        d.setDistanceToPatientKm(dist);
+                        d.setEtaToPatientMinutes(GeoUtils.estimateEtaMinutes(dist));
+                        dispatchRepository.save(d);
+                    } else if (d.getStatus() == DispatchStatus.TRANSPORTING
+                            && d.getHospitalLat() != null && d.getHospitalLng() != null) {
+                        double dist = GeoUtils.distanceKm(latitude, longitude, d.getHospitalLat(), d.getHospitalLng());
+                        d.setDistanceToHospitalKm(dist);
+                        d.setEtaToHospitalMinutes(GeoUtils.estimateEtaMinutes(dist));
+                        dispatchRepository.save(d);
+                    }
+                });
     }
 
     public void handleAmbulanceArrived(Long ambulanceId, Long dispatchId, String targetType) {
-        Dispatch target = dispatchId != null
-                ? dispatchRepository.findById(dispatchId).orElse(null)
-                : dispatchRepository.findFirstByAmbulanceIdAndStatusInOrderByAssignedAtDesc(ambulanceId, ACTIVE_STATUSES).orElse(null);
-        if (target == null) {
+        handleAmbulanceArrived(ambulanceId, dispatchId, null, targetType, null);
+    }
+
+    public void handleAmbulanceArrived(Long ambulanceId, Long dispatchId, Long incidentId,
+                                       String targetType, String destinationId) {
+        Dispatch target = null;
+        if (dispatchId != null) {
+            target = dispatchRepository.findById(dispatchId).orElse(null);
+        }
+        if (target == null && incidentId != null) {
+            target = dispatchRepository.findFirstByIncidentIdOrderByAssignedAtDesc(incidentId)
+                    .filter(d -> d.getStatus().isActive())
+                    .orElse(null);
+        }
+        if (target == null && ambulanceId != null) {
+            target = dispatchRepository
+                    .findFirstByAmbulanceIdAndStatusInOrderByAssignedAtDesc(ambulanceId, ACTIVE_STATUSES)
+                    .orElse(null);
+        }
+        if (target == null || !target.getStatus().isActive()) {
             return;
         }
-        if ("HOSPITAL".equalsIgnoreCase(targetType) && target.getStatus().canTransitionTo(DispatchStatus.AT_HOSPITAL)) {
-            updateStatus(target.getId(), DispatchStatus.AT_HOSPITAL);
-        } else if (target.getStatus().canTransitionTo(DispatchStatus.ON_SITE)) {
-            updateStatus(target.getId(), DispatchStatus.ON_SITE);
+
+        if ("HOSPITAL".equalsIgnoreCase(targetType)) {
+            if (target.getStatus().canTransitionTo(DispatchStatus.AT_HOSPITAL)) {
+                updateStatus(target.getId(), DispatchStatus.AT_HOSPITAL);
+            }
+        } else if ("PATIENT".equalsIgnoreCase(targetType) || "SCENE".equalsIgnoreCase(targetType)) {
+            if (target.getStatus().canTransitionTo(DispatchStatus.ON_SITE)) {
+                updateStatus(target.getId(), DispatchStatus.ON_SITE);
+            }
+        } else {
+            if (target.getStatus() == DispatchStatus.TRANSPORTING) {
+                updateStatus(target.getId(), DispatchStatus.AT_HOSPITAL);
+            } else if (target.getStatus() == DispatchStatus.ASSIGNED || target.getStatus() == DispatchStatus.EN_ROUTE) {
+                updateStatus(target.getId(), DispatchStatus.ON_SITE);
+            }
         }
     }
 
@@ -461,8 +544,11 @@ public class DispatchService {
                                                       double pickupLat, double pickupLng, String patientAddress,
                                                       SeverityLevel severity, AmbulanceType requiredType,
                                                       String specialty, Long preferredHospitalId) {
+        Long normalizedIncidentId = normalizeId(incidentId);
+        Long normalizedHospitalId = normalizeId(preferredHospitalId);
+
         ResolvedPatient patient = integrationService.resolvePatient(patientId);
-        ResolvedHospital hospital = integrationService.resolveHospital(preferredHospitalId, pickupLat, pickupLng, specialty);
+        ResolvedHospital hospital = integrationService.resolveHospital(normalizedHospitalId, pickupLat, pickupLng, specialty);
 
         ambulance.setStatus(AmbulanceStatus.BUSY);
         ambulanceRepository.save(ambulance);
@@ -478,7 +564,7 @@ public class DispatchService {
 
         Dispatch dispatch = new Dispatch();
         dispatch.setPatientId(patientId);
-        dispatch.setIncidentId(incidentId);
+        dispatch.setIncidentId(normalizedIncidentId);
         dispatch.setAmbulance(ambulance);
         dispatch.setHospitalId(hospital.hospitalId());
         dispatch.setHospitalName(hospital.hospitalName());
@@ -508,6 +594,7 @@ public class DispatchService {
                 distToHospital, etaToHospital, false));
 
         Dispatch saved = dispatchRepository.save(dispatch);
+        resolvePendingRetries(normalizedIncidentId, patientId);
         eventPublisher.publishDispatchEvent(
                 "AmbulanceAssigned", RabbitConfig.RK_AMBULANCE_ASSIGNED, saved,
                 "Ambulance " + ambulance.getPlateNumber() + " affectée au patient #" + patientId
@@ -517,8 +604,18 @@ public class DispatchService {
 
     private Ambulance selectNearestAvailableAmbulance(double pickupLat, double pickupLng, AmbulanceType preferredType) {
         if (postgisEnabled) {
+            String prefTypeName = preferredType != null ? preferredType.name() : AmbulanceType.BASIC.name();
             for (double radiusMeters : SEARCH_RADII_METERS) {
-                Optional<Ambulance> match = ambulanceRepository.findNearestAvailablePostGis(pickupLat, pickupLng, radiusMeters);
+                Optional<Ambulance> match = ambulanceRepository.findNearestAvailablePostGis(
+                        pickupLat, pickupLng, radiusMeters, prefTypeName);
+                if (match.isPresent()) {
+                    return match.get();
+                }
+            }
+            // Fallback for parked idle ambulances whose GPS position has not updated in the last 5 minutes
+            for (double radiusMeters : SEARCH_RADII_METERS) {
+                Optional<Ambulance> match = ambulanceRepository.findNearestAvailablePostGisAnyFreshness(
+                        pickupLat, pickupLng, radiusMeters, prefTypeName);
                 if (match.isPresent()) {
                     return match.get();
                 }
@@ -528,15 +625,27 @@ public class DispatchService {
 
         // Fallback for H2 dev/test mode: enforces exact same rules (AVAILABLE, active crew, pos < 5 min, 5/10/25/50 km)
         Instant fiveMinutesAgo = Instant.now().minus(5, ChronoUnit.MINUTES);
-        List<Ambulance> eligible = ambulanceRepository.findByStatus(AmbulanceStatus.AVAILABLE).stream()
+        List<Ambulance> allEligible = ambulanceRepository.findByStatus(AmbulanceStatus.AVAILABLE).stream()
                 .filter(a -> a.getCrew() != null && a.getCrew().isActive())
                 .filter(a -> a.getLocation() != null)
+                .toList();
+
+        List<Ambulance> freshEligible = allEligible.stream()
                 .filter(a -> a.getLastPositionAt() != null && !a.getLastPositionAt().isBefore(fiveMinutesAgo))
                 .toList();
 
+        Ambulance match = findClosestInRadii(freshEligible, pickupLat, pickupLng, preferredType);
+        if (match != null) {
+            return match;
+        }
+        return findClosestInRadii(allEligible, pickupLat, pickupLng, preferredType);
+    }
+
+    private Ambulance findClosestInRadii(List<Ambulance> candidates, double pickupLat, double pickupLng,
+                                         AmbulanceType preferredType) {
         for (double radiusMeters : SEARCH_RADII_METERS) {
             double radiusKm = radiusMeters / 1000.0;
-            Optional<Ambulance> preferredMatch = eligible.stream()
+            Optional<Ambulance> preferredMatch = candidates.stream()
                     .filter(a -> a.getType() == preferredType)
                     .filter(a -> GeoUtils.distanceKm(pickupLat, pickupLng,
                             GeoUtils.getLatitude(a.getLocation()), GeoUtils.getLongitude(a.getLocation())) <= radiusKm)
@@ -546,7 +655,7 @@ public class DispatchService {
                 return preferredMatch.get();
             }
 
-            Optional<Ambulance> anyMatch = eligible.stream()
+            Optional<Ambulance> anyMatch = candidates.stream()
                     .filter(a -> GeoUtils.distanceKm(pickupLat, pickupLng,
                             GeoUtils.getLatitude(a.getLocation()), GeoUtils.getLongitude(a.getLocation())) <= radiusKm)
                     .min(Comparator.comparingDouble(a -> GeoUtils.distanceKm(pickupLat, pickupLng,
@@ -556,6 +665,27 @@ public class DispatchService {
             }
         }
         return null;
+    }
+
+    private void resolvePendingRetries(Long incidentId, Long patientId) {
+        if (incidentId != null) {
+            List<PendingIncidentRetry> byIncident = retryRepository.findByIncidentIdAndResolvedFalse(incidentId);
+            if (!byIncident.isEmpty()) {
+                byIncident.forEach(r -> r.setResolved(true));
+                retryRepository.saveAll(byIncident);
+            }
+        }
+        if (patientId != null) {
+            List<PendingIncidentRetry> byPatient = retryRepository.findByPatientIdAndResolvedFalse(patientId);
+            if (!byPatient.isEmpty()) {
+                byPatient.forEach(r -> r.setResolved(true));
+                retryRepository.saveAll(byPatient);
+            }
+        }
+    }
+
+    private Long normalizeId(Long id) {
+        return (id != null && id > 0) ? id : null;
     }
 
     private void switchActiveLeg(Dispatch dispatch, RouteLeg activeLeg) {

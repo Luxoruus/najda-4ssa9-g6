@@ -27,6 +27,11 @@ public class DispatchEventListener {
         if (event == null || isDuplicate(event.eventId())) {
             return;
         }
+        if (event.patientId() == null || event.latitude() == null || event.longitude() == null) {
+            log.warn("IncidentCreated ignoré (champs obligatoires manquants: patientId/lat/lng): {}", event);
+            markProcessed(event.eventId(), "IncidentCreated");
+            return;
+        }
         try {
             dispatchService.autoDispatchFromEvent(event);
             markProcessed(event.eventId(), "IncidentCreated");
@@ -36,8 +41,14 @@ public class DispatchEventListener {
         }
     }
 
+    @RabbitListener(queues = RabbitConfig.INCIDENT_STATUS_QUEUE)
     public void onIncidentStatusChanged(IncidentStatusChangedEvent event) {
         if (event == null || isDuplicate(event.eventId())) {
+            return;
+        }
+        if (event.incidentId() == null) {
+            log.warn("IncidentStatusChanged ignoré (incidentId manquant): {}", event);
+            markProcessed(event.eventId(), event.eventType() != null ? event.eventType() : "IncidentStatusChanged");
             return;
         }
         if ("IncidentCancelled".equalsIgnoreCase(event.eventType())) {
@@ -45,7 +56,7 @@ public class DispatchEventListener {
         } else if ("IncidentClosed".equalsIgnoreCase(event.eventType())) {
             dispatchService.completeByIncidentId(event.incidentId());
         }
-        markProcessed(event.eventId(), event.eventType());
+        markProcessed(event.eventId(), event.eventType() != null ? event.eventType() : "IncidentStatusChanged");
     }
 
     @RabbitListener(queues = RabbitConfig.TRACKING_QUEUE)
@@ -53,15 +64,32 @@ public class DispatchEventListener {
         if (event == null || isDuplicate(event.eventId())) {
             return;
         }
+        if (event.ambulanceId() == null || event.latitude() == null || event.longitude() == null) {
+            log.warn("PositionUpdated ignoré (champs obligatoires manquants): {}", event);
+            markProcessed(event.eventId(), "PositionUpdated");
+            return;
+        }
         dispatchService.updateAmbulancePosition(event.ambulanceId(), event.latitude(), event.longitude());
         markProcessed(event.eventId(), "PositionUpdated");
     }
 
+    @RabbitListener(queues = RabbitConfig.ARRIVAL_QUEUE)
     public void onAmbulanceArrived(AmbulanceArrivedEvent event) {
         if (event == null || isDuplicate(event.eventId())) {
             return;
         }
-        dispatchService.handleAmbulanceArrived(event.ambulanceId(), event.dispatchId(), event.targetType());
+        if (event.ambulanceId() == null && event.dispatchId() == null && event.incidentId() == null) {
+            log.warn("AmbulanceArrived ignoré (identifiants manquants): {}", event);
+            markProcessed(event.eventId(), "AmbulanceArrived");
+            return;
+        }
+        dispatchService.handleAmbulanceArrived(
+                event.ambulanceId(),
+                event.dispatchId(),
+                event.incidentId(),
+                event.targetType(),
+                event.destinationId()
+        );
         markProcessed(event.eventId(), "AmbulanceArrived");
     }
 

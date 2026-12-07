@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -94,20 +95,21 @@ public class ExternalIntegrationService {
     }
 
     public ResolvedHospital resolveHospital(Long preferredHospitalId, double lat, double lng, String specialty) {
+        Long normalizedHospitalId = (preferredHospitalId != null && preferredHospitalId > 0) ? preferredHospitalId : null;
         if (!feignEnabled) {
-            NearestHospitalResponse h = findInFallback(preferredHospitalId, lat, lng, specialty);
+            NearestHospitalResponse h = findInFallback(normalizedHospitalId, lat, lng, specialty);
             return new ResolvedHospital(h.id(), h.name(), h.latitude(), h.longitude());
         }
 
-        if (preferredHospitalId != null) {
+        if (normalizedHospitalId != null) {
             try {
-                NearestHospitalResponse remote = hospitalClient.getHospitalById(preferredHospitalId);
+                NearestHospitalResponse remote = hospitalClient.getHospitalById(normalizedHospitalId);
                 if (remote != null && remote.latitude() != null && remote.longitude() != null) {
                     lastRecommendedHospital.set(remote);
                     return new ResolvedHospital(remote.id(), remote.name(), remote.latitude(), remote.longitude());
                 }
             } catch (Exception ex) {
-                log.debug("Hospital Service unreachable for hospitalId={}, using fallback", preferredHospitalId);
+                log.debug("Hospital Service unreachable for hospitalId={}, trying nearest/list", normalizedHospitalId);
             }
         }
 
@@ -118,14 +120,36 @@ public class ExternalIntegrationService {
                 return new ResolvedHospital(nearest.id(), nearest.name(), nearest.latitude(), nearest.longitude());
             }
         } catch (Exception ex) {
+            log.debug("Hospital /nearest indisponible ({}), repli sur GET /api/hospitals", ex.getMessage());
+        }
+
+        try {
+            List<NearestHospitalResponse> allHospitals = hospitalClient.getAllHospitals();
+            if (allHospitals != null && !allHospitals.isEmpty()) {
+                List<NearestHospitalResponse> withCoords = allHospitals.stream()
+                        .filter(h -> h != null && h.latitude() != null && h.longitude() != null)
+                        .toList();
+                List<NearestHospitalResponse> emergencyOnly = withCoords.stream()
+                        .filter(NearestHospitalResponse::emergencyService)
+                        .toList();
+                List<NearestHospitalResponse> candidates = emergencyOnly.isEmpty() ? withCoords : emergencyOnly;
+                Optional<NearestHospitalResponse> closest = candidates.stream()
+                        .min(Comparator.comparingDouble(h -> GeoUtils.distanceKm(lat, lng, h.latitude(), h.longitude())));
+                if (closest.isPresent()) {
+                    NearestHospitalResponse chosen = closest.get();
+                    lastRecommendedHospital.set(chosen);
+                    return new ResolvedHospital(chosen.id(), chosen.name(), chosen.latitude(), chosen.longitude());
+                }
+            }
+        } catch (Exception ex) {
             log.warn("Hospital Service indisponible, utilisation du fallback: {}", ex.getMessage());
         }
 
         // Dossier 4.7 fallback: last recommended hospital or closest Greater Tunis CHU
         NearestHospitalResponse cached = lastRecommendedHospital.get();
-        NearestHospitalResponse fallback = (preferredHospitalId == null && cached != null)
+        NearestHospitalResponse fallback = (normalizedHospitalId == null && cached != null)
                 ? cached
-                : findInFallback(preferredHospitalId, lat, lng, specialty);
+                : findInFallback(normalizedHospitalId, lat, lng, specialty);
         return new ResolvedHospital(fallback.id(), fallback.name(), fallback.latitude(), fallback.longitude());
     }
 
