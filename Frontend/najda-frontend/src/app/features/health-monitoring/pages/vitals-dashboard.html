@@ -1,89 +1,330 @@
 <div class="page">
-  <div class="page-header">
-    <div>
-      <h1>Signes vitaux — patient n°{{ patientId() }}</h1>
-      <p>
-        @if (latest(); as m) {
-          Dernière mesure à {{ m.timestamp | date: 'HH:mm:ss' }} · mise à jour automatique toutes les 5 secondes
-        } @else {
-          Mise à jour automatique toutes les 5 secondes
-        }
-      </p>
-    </div>
-    <span class="live"><span class="dot"></span> En direct</span>
-  </div>
+  <app-page-header title="Signes vitaux" subtitle="Suivi de l'état de santé de votre proche en temps réel.">
+    <span class="patient-chip"><mat-icon>person</mat-icon> Patient #{{ patientId() }}</span>
+    @if (connected()) {
+      <span class="live"><span class="dot"></span> En direct</span>
+    } @else if (live() && stale()) {
+      <span class="offline warn"><mat-icon>watch_off</mat-icon> Montre hors ligne</span>
+    } @else if (live()) {
+      <span class="offline"><mat-icon>watch_off</mat-icon> Aucune donnée</span>
+    } @else if (unreachable()) {
+      <span class="offline"><mat-icon>cloud_off</mat-icon> Hors ligne</span>
+    }
+    @if (lastUpdate(); as at) {
+      <span class="updated">Mis à jour à {{ at | date: 'HH:mm:ss' }} · toutes les 5 s</span>
+    }
+    <a mat-stroked-button routerLink="/famille/alertes"><mat-icon>history</mat-icon> Historique</a>
+    <button mat-stroked-button (click)="exportCsv()" [disabled]="!latest()"><mat-icon>download</mat-icon> Exporter</button>
+  </app-page-header>
 
-  @if (openAlert(); as alert) {
-    <div class="alert-banner" [class]="alert.severity">
-      <mat-icon>warning</mat-icon>
-      <div>
-        <strong>{{ anomalyLabels[alert.type] }}</strong> — {{ alert.details }}
-        <div class="alert-time">Détectée à {{ alert.detectedAt | date: 'HH:mm:ss' }} · secours prévenus</div>
-      </div>
-      <a mat-stroked-button routerLink="/famille/alertes">Voir les alertes</a>
-    </div>
+  <!-- Montre du patient : connexion, dernière synchronisation, données simulées -->
+  @if (live()) {
+    <section class="device-strip" [class.off]="stale()" [class.sim]="simulated()">
+      @if (device(); as d) {
+        <span class="ds-icon"><mat-icon>{{ simulated() ? 'developer_board' : 'watch' }}</mat-icon></span>
+        <div class="ds-main">
+          <strong>{{ deviceTypeLabels[d.type] }} {{ d.serialNumber }}</strong>
+          <span>Patient #{{ patientId() }}</span>
+        </div>
+        @if (simulated()) {
+          <span class="ds-sim"><mat-icon>science</mat-icon> Données simulées (démonstration)</span>
+        }
+        <div class="ds-status">
+          @if (!lastDataAt()) {
+            <span class="ds-dot idle"></span>
+            <div><strong>Aucune donnée reçue</strong><small>La montre n'a encore rien envoyé.</small></div>
+          } @else if (stale()) {
+            <span class="ds-dot warn"></span>
+            <div><strong>Aucune donnée {{ lastDataAgo() }}</strong>
+              <small>Vérifiez que la montre est portée, chargée et connectée.</small></div>
+          } @else {
+            <span class="ds-dot ok"></span>
+            <div><strong>Connectée</strong><small>Dernière donnée {{ lastDataAgo() }}</small></div>
+          }
+        </div>
+        <div class="ds-sync">
+          <span>Dernière synchronisation</span>
+          <strong>{{ lastDataAt() ? (lastDataAt() | date: 'dd/MM · HH:mm:ss') : '—' }}</strong>
+        </div>
+      } @else {
+        <span class="ds-icon none"><mat-icon>watch_off</mat-icon></span>
+        <div class="ds-main">
+          <strong>Aucune montre active</strong>
+          <span>Associez ou activez une montre pour ce patient.</span>
+        </div>
+        <a mat-stroked-button routerLink="/admin/appareils">Gérer les appareils</a>
+      }
+    </section>
   }
 
-  @if (unreachable()) {
-    <mat-card appearance="outlined" class="empty-state">
-      <mat-icon>cloud_off</mat-icon>
-      <p>Le service Health Monitoring est injoignable. Vérifiez qu'il est démarré (port 8082).</p>
-    </mat-card>
-  } @else if (!loading() && !latest()) {
-    <mat-card appearance="outlined" class="empty-state">
-      <mat-icon>watch_off</mat-icon>
-      <p>Aucune mesure pour ce patient dans la dernière heure.</p>
-      <a mat-flat-button routerLink="/admin/appareils">Démarrer le simulateur de montre</a>
-    </mat-card>
-  } @else {
-    <div class="card-grid">
-      <app-vital-card label="Fréquence cardiaque" icon="favorite" unit="bpm"
-                      [value]="latest()?.heartRate" [min]="thresholds().minHeartRate" [max]="thresholds().maxHeartRate" />
-      <app-vital-card label="Saturation en oxygène" icon="spo2" unit="%"
-                      [value]="latest()?.spo2" [min]="thresholds().minSpo2" />
-      <app-vital-card label="Température" icon="device_thermostat" unit="°C"
-                      [value]="latest()?.temperature" [min]="thresholds().minTemperature" [max]="thresholds().maxTemperature" />
-      <app-vital-card label="Accélération" icon="directions_walk" unit="g"
-                      [value]="latest()?.acceleration" [max]="3" />
+  @if (loading()) {
+    <!-- Chargement : squelettes -->
+    <div class="skeleton sk-hero"></div>
+    <div class="metrics">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="skeleton sk-metric"></div>
+      }
     </div>
-
-    @if (!thresholds().custom) {
-      <p class="hint">Seuils par défaut — <a routerLink="/admin/seuils">personnaliser les seuils de ce patient</a></p>
+  } @else if (unreachable()) {
+    <section class="n-card">
+      <app-state-panel kind="error" icon="cloud_off" title="Service de surveillance injoignable"
+                       message="Les mesures ne peuvent pas être chargées. Vérifiez que le Health Monitoring Service est démarré (port 8082)."
+                       (retry)="retry()" />
+    </section>
+  } @else if (empty()) {
+    <section class="n-card">
+      @if (device()) {
+        <app-state-panel icon="watch_off" title="Aucune mesure pour ce patient"
+                         message="Aucune donnée reçue de la montre au cours de la dernière heure. Vérifiez qu'elle est portée et active.">
+          <a mat-flat-button routerLink="/admin/appareils"><mat-icon>play_arrow</mat-icon> Démarrer le simulateur de montre</a>
+        </app-state-panel>
+      } @else {
+        <app-state-panel icon="watch_off" title="Aucune montre associée"
+                         message="Ce patient n'a pas de montre active. Ajoutez ou activez un appareil pour commencer le suivi.">
+          <a mat-flat-button routerLink="/admin/appareils"><mat-icon>add</mat-icon> Gérer les appareils</a>
+        </app-state-panel>
+      }
+    </section>
+  } @else {
+    <!-- E. Bandeau d'anomalie -->
+    @if (openAlert(); as alert) {
+      <section class="alert-banner" role="alert">
+        <span class="banner-icon"><mat-icon>{{ anomalyIcons[alert.type] }}</mat-icon></span>
+        <div class="banner-body">
+          <div class="banner-title">
+            Anomalie détectée <app-severity-badge [severity]="alert.severity" />
+          </div>
+          <div class="banner-text">
+            {{ anomalyLabels[alert.type] }} — {{ alert.details }} · Heure : {{ alert.detectedAt | date: 'HH:mm' }}
+          </div>
+          <div class="banner-note">
+            @if (alert.publishStatus === 'PUBLISHED') {
+              <mat-icon>check_circle</mat-icon> Alerte transmise au centre d'urgence.
+            } @else {
+              <mat-icon>schedule</mat-icon> Transmission au centre d'urgence en attente — nouvel essai automatique.
+            }
+          </div>
+        </div>
+        <a mat-stroked-button routerLink="/famille/alertes">Voir l'alerte</a>
+      </section>
     }
 
-    <div class="charts">
-      <mat-card appearance="outlined" class="chart-card">
-        <h2>Fréquence cardiaque (bpm)</h2>
-        <app-line-chart label="Pouls" color="#c62828" [labels]="labels()" [values]="heartRates()"
-                        [min]="thresholds().minHeartRate" [max]="thresholds().maxHeartRate"
-                        [suggestedMin]="40" [suggestedMax]="160" />
-      </mat-card>
-      <mat-card appearance="outlined" class="chart-card">
-        <h2>SpO2 (%)</h2>
-        <app-line-chart label="SpO2" color="#1565c0" [labels]="labels()" [values]="spo2Values()"
-                        [min]="thresholds().minSpo2" [suggestedMin]="80" [suggestedMax]="100" />
-      </mat-card>
-      <mat-card appearance="outlined" class="chart-card">
-        <h2>Température (°C)</h2>
-        <app-line-chart label="Température" color="#ef6c00" [labels]="labels()" [values]="temperatures()"
-                        [min]="thresholds().minTemperature" [max]="thresholds().maxTemperature"
-                        [suggestedMin]="35" [suggestedMax]="40" />
-      </mat-card>
-      <mat-card appearance="outlined" class="chart-card">
-        <div class="list-head">
-          <h2>Dernières alertes</h2>
-          <a mat-button routerLink="/famille/alertes">Tout voir</a>
-        </div>
-        @for (a of recentAnomalies(); track a.id) {
-          <div class="anomaly">
-            <span class="severity" [class]="a.severity">{{ severityLabels[a.severity] }}</span>
-            <span class="anomaly-type">{{ anomalyLabels[a.type] }}</span>
-            <span class="anomaly-time">{{ a.detectedAt | date: 'dd/MM HH:mm' }}</span>
+    <!-- D. Héros : cœur, mesures flottantes, état général -->
+    <section class="hero" [class]="health().level" [class.stale]="stale()">
+      <div class="stage">
+        <div class="halo h1"></div>
+        <div class="halo h2"></div>
+        <svg class="ecg-bg" viewBox="0 0 600 80" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 40 H150 L165 40 L175 18 L187 64 L199 8 L211 40 H380 L395 40 L405 18 L417 64 L429 8 L441 40 H600" />
+        </svg>
+        <app-heart-illustration class="heart" [fast]="health().level === 'critical' && !stale()" />
+
+        <div class="float f-hr">
+          <span class="f-icon hr"><mat-icon>favorite</mat-icon></span>
+          <div>
+            <span class="f-label">Pouls</span>
+            <strong>{{ latest()?.heartRate ?? '—' }}<small> bpm</small></strong>
+            <span class="f-state" [class]="hrStatus().tone">{{ stale() ? 'Ancienne' : hrStatus().label }}</span>
           </div>
-        } @empty {
-          <p class="empty-state">Aucune alerte</p>
-        }
-      </mat-card>
+        </div>
+        <div class="float f-spo2">
+          <span class="f-icon spo2"><mat-icon>water_drop</mat-icon></span>
+          <div>
+            <span class="f-label">SpO₂</span>
+            <strong>{{ latest()?.spo2 ?? '—' }}<small> %</small></strong>
+            <span class="f-state" [class]="spo2Status().tone">{{ stale() ? 'Ancienne' : spo2Status().label }}</span>
+          </div>
+        </div>
+        <div class="float f-temp">
+          <span class="f-icon temp"><mat-icon>device_thermostat</mat-icon></span>
+          <div>
+            <span class="f-label">Température</span>
+            <strong>{{ latest()?.temperature != null ? (latest()!.temperature | number: '1.1-1') : '—' }}<small> °C</small></strong>
+            <span class="f-state" [class]="tempStatus().tone">{{ stale() ? 'Ancienne' : tempStatus().label }}</span>
+          </div>
+        </div>
+        <div class="float f-move">
+          <span class="f-icon move"><mat-icon>directions_walk</mat-icon></span>
+          <div>
+            <span class="f-label">Mouvement</span>
+            <strong>{{ latest()?.acceleration != null ? (latest()!.acceleration | number: '1.2-2') : '—' }}<small> g</small></strong>
+            <span class="f-state" [class]="moveStatus().tone">{{ stale() ? 'Ancienne' : moveStatus().label }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary">
+        <span class="eyebrow"><mat-icon>monitor_heart</mat-icon> Suivi en direct</span>
+        <h2>État de santé général</h2>
+        <div class="status-line">
+          <span class="status-word" [class]="health().tone">{{ health().label }}</span>
+        </div>
+        <p class="status-msg">{{ healthMessage() }}</p>
+
+        <div class="ring-block">
+          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" class="ring-bg" />
+            <circle cx="60" cy="60" r="52" class="ring-fg"
+                    [style.stroke-dasharray]="ringLength"
+                    [style.stroke-dashoffset]="ringLength - ((withinRate() ?? 0) / 100) * ringLength" />
+          </svg>
+          <div class="ring-text">
+            <strong>{{ withinRate() ?? '—' }}<small>%</small></strong>
+            <span>dans les seuils</span>
+          </div>
+          <div class="ring-legend">
+            <div><span>Période</span><strong>Dernière heure</strong></div>
+            <div><span>Seuils</span>
+              <strong>{{ thresholds().custom ? 'Personnalisés' : 'Par défaut' }}</strong>
+            </div>
+            <a routerLink="/admin/seuils" class="link">Voir les seuils <mat-icon>arrow_forward</mat-icon></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- B. Quatre constantes -->
+    <div class="metrics">
+      <app-metric-card tone="hr" [stale]="stale()" icon="favorite" title="Fréquence cardiaque" unit="bpm"
+                       [value]="latest()?.heartRate" [statusTone]="hrStatus().tone" [statusLabel]="hrStatus().label"
+                       [hint]="hrHint()" [trend]="trendHr()" />
+      <app-metric-card tone="spo2" [stale]="stale()" icon="water_drop" title="Saturation SpO2" unit="%"
+                       [value]="latest()?.spo2" [statusTone]="spo2Status().tone" [statusLabel]="spo2Status().label"
+                       [hint]="spo2Hint()" [trend]="trendSpo2()" />
+      <app-metric-card tone="temp" [stale]="stale()" icon="device_thermostat" title="Température" unit="°C"
+                       [value]="latest()?.temperature != null ? (latest()!.temperature | number: '1.1-1') : null"
+                       [statusTone]="tempStatus().tone" [statusLabel]="tempStatus().label" [hint]="tempHint()"
+                       [trend]="trendTemp()" />
+      <app-metric-card tone="move" [stale]="stale()" icon="directions_walk" title="Accélération" unit="g"
+                       [value]="latest()?.acceleration != null ? (latest()!.acceleration | number: '1.2-2') : null"
+                       [statusTone]="moveStatus().tone" [statusLabel]="moveStatus().label" [hint]="moveHint"
+                       [trend]="trendMove()" />
+    </div>
+
+    <!-- C. Graphiques des 60 dernières minutes -->
+    <div class="charts">
+      <section class="chart-card hr">
+        <div class="chart-head">
+          <span class="c-icon"><mat-icon>ecg_heart</mat-icon></span>
+          <div class="chart-titles">
+            <h3 class="n-card-title">Fréquence cardiaque</h3>
+            <p class="n-card-sub">60 dernières minutes</p>
+          </div>
+          <div class="chart-value">{{ latest()?.heartRate ?? '—' }}<small>bpm</small></div>
+        </div>
+        <app-line-chart label="Pouls" unit="bpm" color="#5595e8" [labels]="labels()" [values]="heartRates()"
+                        [min]="thresholds().minHeartRate" [max]="thresholds().maxHeartRate"
+                        [suggestedMin]="40" [suggestedMax]="140" />
+      </section>
+
+      <section class="chart-card spo2">
+        <div class="chart-head">
+          <span class="c-icon"><mat-icon>water_drop</mat-icon></span>
+          <div class="chart-titles">
+            <h3 class="n-card-title">Saturation SpO2</h3>
+            <p class="n-card-sub">60 dernières minutes</p>
+          </div>
+          <div class="chart-value">{{ latest()?.spo2 ?? '—' }}<small>%</small></div>
+        </div>
+        <app-line-chart label="SpO2" unit="%" color="#61b96a" [labels]="labels()" [values]="spo2Values()"
+                        [min]="thresholds().minSpo2" [suggestedMin]="85" [suggestedMax]="100" />
+      </section>
+
+      <section class="chart-card temp">
+        <div class="chart-head">
+          <span class="c-icon"><mat-icon>device_thermostat</mat-icon></span>
+          <div class="chart-titles">
+            <h3 class="n-card-title">Température</h3>
+            <p class="n-card-sub">60 dernières minutes</p>
+          </div>
+          <div class="chart-value">
+            {{ latest()?.temperature != null ? (latest()!.temperature | number: '1.1-1') : '—' }}<small>°C</small>
+          </div>
+        </div>
+        <app-line-chart label="Température" unit="°C" color="#f28a68" [labels]="labels()" [values]="temperatures()"
+                        [min]="thresholds().minTemperature" [max]="thresholds().maxTemperature"
+                        [suggestedMin]="35" [suggestedMax]="39.5" />
+      </section>
+    </div>
+
+    <div class="bottom">
+      <!-- F. Alertes récentes : frise chronologique -->
+      <section class="n-card alerts">
+        <div class="n-card-head">
+          <div>
+            <h3 class="n-card-title">Alertes récentes</h3>
+            <p class="n-card-sub">Les 5 derniers événements détectés</p>
+          </div>
+          <a class="see-all" routerLink="/famille/alertes">Tout voir <mat-icon>arrow_forward</mat-icon></a>
+        </div>
+        <ol class="timeline">
+          @for (a of recentAlerts(); track a.id) {
+            <li [class]="a.severity === 'CRITICAL' ? 'critical' : 'high'">
+              <span class="t-icon"><mat-icon>{{ anomalyIcons[a.type] }}</mat-icon></span>
+              <div class="t-main">
+                <div class="t-top">
+                  <strong>{{ anomalyLabels[a.type] }}</strong>
+                  <span class="t-time">{{ ago(a.detectedAt) }} · {{ a.detectedAt | date: 'dd/MM HH:mm' }}</span>
+                </div>
+                <div class="t-details">{{ a.details }}</div>
+                <div class="t-badges">
+                  <app-severity-badge [severity]="a.severity" />
+                  <app-transmission-badge [status]="a.publishStatus" />
+                </div>
+              </div>
+            </li>
+          } @empty {
+            <app-state-panel [compact]="true" icon="verified_user" title="Aucune alerte"
+                             message="Aucun événement n'a été détecté pour ce patient." />
+          }
+        </ol>
+      </section>
+
+      <!-- G. Dernières mesures -->
+      <section class="n-card measurements">
+        <div class="n-card-head">
+          <div>
+            <h3 class="n-card-title">Dernières mesures</h3>
+            <p class="n-card-sub">Données reçues de la montre</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table mat-table [dataSource]="recentMeasurements()">
+            <ng-container matColumnDef="time">
+              <th mat-header-cell *matHeaderCellDef>Heure</th>
+              <td mat-cell *matCellDef="let m">{{ m.timestamp | date: 'HH:mm:ss' }}</td>
+            </ng-container>
+            <ng-container matColumnDef="heartRate">
+              <th mat-header-cell *matHeaderCellDef><span class="th-dot hr"></span>Pouls</th>
+              <td mat-cell *matCellDef="let m">{{ m.heartRate ?? '—' }} <span class="u">bpm</span></td>
+            </ng-container>
+            <ng-container matColumnDef="spo2">
+              <th mat-header-cell *matHeaderCellDef><span class="th-dot spo2"></span>SpO2</th>
+              <td mat-cell *matCellDef="let m">{{ m.spo2 ?? '—' }} <span class="u">%</span></td>
+            </ng-container>
+            <ng-container matColumnDef="temperature">
+              <th mat-header-cell *matHeaderCellDef><span class="th-dot temp"></span>Temp.</th>
+              <td mat-cell *matCellDef="let m">{{ m.temperature != null ? (m.temperature | number: '1.1-1') : '—' }} <span class="u">°C</span></td>
+            </ng-container>
+            <ng-container matColumnDef="acceleration">
+              <th mat-header-cell *matHeaderCellDef><span class="th-dot move"></span>Accél.</th>
+              <td mat-cell *matCellDef="let m">{{ m.acceleration != null ? (m.acceleration | number: '1.2-2') : '—' }} <span class="u">g</span></td>
+            </ng-container>
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef>État</th>
+              <td mat-cell *matCellDef="let m">
+                @if (isWithin(m, thresholds())) {
+                  <app-badge tone="normal" [dot]="true">Normal</app-badge>
+                } @else {
+                  <app-badge tone="critical" [dot]="true">Hors seuil</app-badge>
+                }
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="measurementColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: measurementColumns"></tr>
+          </table>
+        </div>
+      </section>
     </div>
   }
 </div>

@@ -1,0 +1,122 @@
+.kpi-row {
+  margin-bottom: var(--gap-sm);
+}
+
+.scope {
+  border-radius: 14px;
+  border-color: var(--najda-border);
+  background: #fff;
+}
+
+.filters {
+  background: linear-gradient(100deg, var(--najda-coral-soft) 0%, #fff 38%) !important;
+  border-radius: 22px !important;
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(150px, 1fr)) minmax(230px, 1.4fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: var(--gap-sm);
+  padding: 16px 20px;
+}
+
+.search mat-icon {
+  color: var(--najda-muted);
+  margin: 0 4px 0 10px;
+}
+
+.clear {
+  height: 48px;
+}
+
+.table-card {
+  padding-bottom: 20px;
+}
+
+.sk-row {
+  height: 44px;
+  margin-bottom: 10px;
+}
+
+.date {
+  font-weight: 500;
+}
+
+.time {
+  font-size: 12px;
+  color: var(--najda-muted);
+}
+
+.type {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+// icône par type d'alerte (chute = violet, signe vital = bleu, SOS = rouge)
+.type-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &.FALL { background: var(--vital-move-bg); color: var(--vital-move); }
+  &.VITAL_SIGN { background: var(--vital-hr-bg); color: var(--vital-hr); }
+  &.SOS { background: var(--sev-critical-bg); color: var(--sev-critical); }
+}
+
+.table-card {
+  border-radius: 22px !important;
+}
+
+// liseré de gravité à gauche de chaque ligne
+.mat-mdc-row {
+  height: 64px;
+
+  td:first-child {
+    box-shadow: inset 4px 0 0 var(--row-accent, transparent);
+  }
+
+  &.sev-CRITICAL { --row-accent: var(--sev-critical); }
+  &.sev-HIGH { --row-accent: var(--sev-high); }
+  &.sev-MEDIUM { --row-accent: var(--sev-medium); }
+  &.sev-LOW { --row-accent: var(--sev-low); }
+}
+
+.gps {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.details-btn {
+  color: var(--najda-coral-deep);
+}
+
+mat-paginator {
+  border-top: 1px solid var(--najda-divider);
+}
+
+@media (max-width: 1180px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .filters {
+    grid-template-columns: 1fr;
+  }
+}

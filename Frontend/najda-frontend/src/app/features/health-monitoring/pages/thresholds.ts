@@ -1,8 +1,8 @@
 import { Component, effect, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { DatePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,84 +12,230 @@ import { HealthMonitoringApi } from '../data/health-monitoring.api';
 import { DEFAULT_THRESHOLDS } from '../data/health-monitoring.models';
 import { PatientContextService } from '../../../core/services/patient-context.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { PageHeader } from '../../../shared/ui/page-header';
+import { Badge } from '../../../shared/ui/badge';
+
+/** Le minimum doit rester strictement inférieur au maximum (pouls et température) */
+function minBelowMax(control: AbstractControl): ValidationErrors | null {
+  const v = control.value as Record<string, number>;
+  const errors: ValidationErrors = {};
+  if (v['minHeartRate'] >= v['maxHeartRate']) {
+    errors['heartRateOrder'] = true;
+  }
+  if (v['minTemperature'] >= v['maxTemperature']) {
+    errors['temperatureOrder'] = true;
+  }
+  return Object.keys(errors).length ? errors : null;
+}
 
 /** Seuils vitaux personnalisés d'un patient (utilisés par la détection des anomalies) */
 @Component({
   selector: 'app-thresholds',
-  imports: [DatePipe, ReactiveFormsModule, MatCardModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    DatePipe, ReactiveFormsModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule, PageHeader, Badge,
+  ],
   template: `
     <div class="page">
-      <div class="page-header">
-        <div>
-          <h1>Seuils vitaux — patient n°{{ patientId() }}</h1>
-          <p>Une anomalie est détectée après 3 mesures consécutives hors de ces seuils</p>
-        </div>
-      </div>
+      <app-page-header title="Seuils vitaux" subtitle="Configuration personnalisée des seuils de surveillance.">
+        <span class="patient-chip"><mat-icon>person</mat-icon> Patient #{{ patientId() }}</span>
+        @if (custom()) {
+          <app-badge tone="coral" icon="tune">Personnalisés le {{ updatedAt() | date: 'dd/MM/yyyy' }}</app-badge>
+        } @else {
+          <app-badge tone="neutral" icon="settings_backup_restore">Valeurs par défaut</app-badge>
+        }
+      </app-page-header>
 
-      <mat-card appearance="outlined" class="card">
-        <p class="status">
-          @if (custom()) {
-            <mat-icon>tune</mat-icon> Seuils personnalisés · modifiés le {{ updatedAt() | date: 'dd/MM/yyyy HH:mm' }}
-          } @else {
-            <mat-icon>info</mat-icon> Ce patient utilise les seuils par défaut
-          }
-        </p>
+      <div class="layout">
+        <form [formGroup]="form" (ngSubmit)="save()" class="groups">
+          <!-- Fréquence cardiaque -->
+          <section class="group hr">
+            <div class="group-head">
+              <span class="g-icon"><mat-icon>favorite</mat-icon></span>
+              <div>
+                <h2 class="n-card-title">Fréquence cardiaque</h2>
+                <p class="n-card-sub">Une alerte est créée en dehors de cette plage.</p>
+              </div>
+            </div>
+            <div class="inputs">
+              <div class="field">
+                <label for="minHr">Pouls minimum</label>
+                <mat-form-field appearance="outline" class="big soft">
+                  <input id="minHr" matInput type="number" formControlName="minHeartRate">
+                  <span matTextSuffix>bpm</span>
+                  <mat-error>Entre 20 et 250 bpm.</mat-error>
+                </mat-form-field>
+              </div>
+              <div class="field">
+                <label for="maxHr">Pouls maximum</label>
+                <mat-form-field appearance="outline" class="big soft">
+                  <input id="maxHr" matInput type="number" formControlName="maxHeartRate">
+                  <span matTextSuffix>bpm</span>
+                  <mat-error>Entre 20 et 250 bpm.</mat-error>
+                </mat-form-field>
+              </div>
+            </div>
+            <div class="ruler" aria-hidden="true">
+              <div class="track">
+                <div class="band" [style.left.%]="pct(v().minHeartRate, 30, 180)" [style.right.%]="100 - pct(v().maxHeartRate, 30, 180)"></div>
+              </div>
+              <div class="ticks"><span>30</span><span>60</span><span>90</span><span>120</span><span>150</span><span>180</span></div>
+              <p class="ruler-caption">Zone normale : {{ v().minHeartRate }} – {{ v().maxHeartRate }} bpm</p>
+            </div>
+            @if (form.hasError('heartRateOrder')) {
+              <p class="order-error"><mat-icon>error</mat-icon> Le pouls minimum doit être inférieur au pouls maximum.</p>
+            }
+          </section>
 
-        <form [formGroup]="form" (ngSubmit)="save()">
-          <h2><mat-icon>favorite</mat-icon> Fréquence cardiaque (bpm)</h2>
-          <div class="row">
-            <mat-form-field appearance="outline">
-              <mat-label>Minimum</mat-label>
-              <input matInput type="number" formControlName="minHeartRate">
-            </mat-form-field>
-            <mat-form-field appearance="outline">
-              <mat-label>Maximum</mat-label>
-              <input matInput type="number" formControlName="maxHeartRate">
-            </mat-form-field>
-          </div>
+          <!-- SpO2 -->
+          <section class="group spo2">
+            <div class="group-head">
+              <span class="g-icon"><mat-icon>spo2</mat-icon></span>
+              <div>
+                <h2 class="n-card-title">Saturation en oxygène</h2>
+                <p class="n-card-sub">Une alerte est créée sous cette valeur.</p>
+              </div>
+            </div>
+            <div class="inputs">
+              <div class="field">
+                <label for="minSpo2">SpO2 minimum</label>
+                <mat-form-field appearance="outline" class="big soft">
+                  <input id="minSpo2" matInput type="number" formControlName="minSpo2">
+                  <span matTextSuffix>%</span>
+                  <mat-error>Entre 50 et 100 %.</mat-error>
+                </mat-form-field>
+              </div>
+            </div>
+            <div class="ruler" aria-hidden="true">
+              <div class="track">
+                <div class="band" [style.left.%]="pct(v().minSpo2, 80, 100)" style="right: 0"></div>
+              </div>
+              <div class="ticks"><span>80</span><span>85</span><span>90</span><span>95</span><span>100</span></div>
+              <p class="ruler-caption">Zone normale : {{ v().minSpo2 }} et plus %</p>
+            </div>
 
-          <h2><mat-icon>spo2</mat-icon> Saturation en oxygène (%)</h2>
-          <div class="row">
-            <mat-form-field appearance="outline">
-              <mat-label>Minimum</mat-label>
-              <input matInput type="number" formControlName="minSpo2">
-            </mat-form-field>
-          </div>
+          </section>
 
-          <h2><mat-icon>device_thermostat</mat-icon> Température (°C)</h2>
-          <div class="row">
-            <mat-form-field appearance="outline">
-              <mat-label>Minimum</mat-label>
-              <input matInput type="number" step="0.1" formControlName="minTemperature">
-            </mat-form-field>
-            <mat-form-field appearance="outline">
-              <mat-label>Maximum</mat-label>
-              <input matInput type="number" step="0.1" formControlName="maxTemperature">
-            </mat-form-field>
-          </div>
-
-          @if (form.invalid && form.touched) {
-            <p class="error">Valeurs hors limites : pouls 20–250, SpO2 50–100, température 30–42.</p>
-          }
+          <!-- Température -->
+          <section class="group temp">
+            <div class="group-head">
+              <span class="g-icon"><mat-icon>device_thermostat</mat-icon></span>
+              <div>
+                <h2 class="n-card-title">Température</h2>
+                <p class="n-card-sub">Une alerte est créée en dehors de cette plage.</p>
+              </div>
+            </div>
+            <div class="inputs">
+              <div class="field">
+                <label for="minTemp">Température minimum</label>
+                <mat-form-field appearance="outline" class="big soft">
+                  <input id="minTemp" matInput type="number" step="0.1" formControlName="minTemperature">
+                  <span matTextSuffix>°C</span>
+                  <mat-error>Entre 30 et 42 °C.</mat-error>
+                </mat-form-field>
+              </div>
+              <div class="field">
+                <label for="maxTemp">Température maximum</label>
+                <mat-form-field appearance="outline" class="big soft">
+                  <input id="maxTemp" matInput type="number" step="0.1" formControlName="maxTemperature">
+                  <span matTextSuffix>°C</span>
+                  <mat-error>Entre 30 et 42 °C.</mat-error>
+                </mat-form-field>
+              </div>
+            </div>
+            <div class="ruler" aria-hidden="true">
+              <div class="track">
+                <div class="band" [style.left.%]="pct(v().minTemperature, 33, 41)" [style.right.%]="100 - pct(v().maxTemperature, 33, 41)"></div>
+              </div>
+              <div class="ticks"><span>33</span><span>35</span><span>37</span><span>39</span><span>41</span></div>
+              <p class="ruler-caption">Zone normale : {{ v().minTemperature }} – {{ v().maxTemperature }} °C</p>
+            </div>
+            @if (form.hasError('temperatureOrder')) {
+              <p class="order-error"><mat-icon>error</mat-icon> La température minimum doit être inférieure à la maximum.</p>
+            }
+          </section>
 
           <div class="actions">
-            <button mat-stroked-button type="button" (click)="resetDefaults()">Valeurs par défaut</button>
-            <button mat-flat-button type="submit" [disabled]="saving()">
-              <mat-icon>save</mat-icon> Enregistrer
+            <button class="btn-ghost" type="button" (click)="resetDefaults()" [disabled]="saving()">
+              <mat-icon>settings_backup_restore</mat-icon> Valeurs par défaut
+            </button>
+            <button class="btn-main" type="submit" [disabled]="saving()">
+              <mat-icon>check</mat-icon> Enregistrer
             </button>
           </div>
         </form>
-      </mat-card>
+
+        <aside class="side">
+          <section class="info">
+            <h2 class="n-card-title">Comment la détection fonctionne</h2>
+            <ul>
+              <li><mat-icon>monitor_heart</mat-icon><span>Un signe vital anormal est signalé après <strong>3 mesures consécutives</strong> hors seuil.</span></li>
+              <li><mat-icon>personal_injury</mat-icon><span>Une chute est signalée <strong>immédiatement</strong> (accélération ≥ 3 g).</span></li>
+              <li><mat-icon>timer</mat-icon><span>Pas de nouvelle alerte du même type pendant <strong>5 minutes</strong>, sauf si la gravité augmente.</span></li>
+            </ul>
+          </section>
+          <section class="note">
+            <mat-icon>info</mat-icon>
+            <p>Ces seuils sont configurables pour chaque patient. Ils doivent être <strong>validés par un médecin</strong>
+              avant toute utilisation en production.</p>
+          </section>
+        </aside>
+      </div>
     </div>
   `,
   styles: `
-    .card { padding: 24px; max-width: 640px; }
-    .status { display: flex; align-items: center; gap: 8px; color: var(--najda-muted); margin: 0 0 16px; }
-    h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; margin: 8px 0; }
-    .row { display: flex; gap: 12px; }
-    .row mat-form-field { flex: 1; }
-    .error { color: var(--najda-danger); font-size: 13px; }
-    .actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 8px; }
+    .patient-chip {
+      display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px;
+      background: #fff; border: 1px solid var(--najda-border); font-size: 12px; font-weight: 500;
+    }
+    .patient-chip mat-icon { font-size: 16px; width: 16px; height: 16px; }
+    .layout { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--gap-sm); align-items: start; }
+    .groups { display: flex; flex-direction: column; gap: var(--gap-sm); }
+    .group {
+      --tone: var(--najda-coral); --tone-bg: var(--najda-coral-soft);
+      padding: 22px 24px; border-radius: 24px; border: 1px solid var(--najda-border);
+      background: linear-gradient(120deg, var(--tone-bg) 0%, #ffffff 46%); box-shadow: var(--shadow);
+    }
+    .group.hr { --tone: var(--vital-hr); --tone-bg: var(--vital-hr-bg); }
+    .group.spo2 { --tone: var(--vital-spo2); --tone-bg: var(--vital-spo2-bg); }
+    .group.temp { --tone: var(--vital-temp); --tone-bg: var(--vital-temp-bg); }
+    .group-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .g-icon {
+      display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 15px;
+      background: var(--tone); color: #fff; box-shadow: 0 8px 18px color-mix(in srgb, var(--tone) 35%, transparent);
+    }
+    .g-icon mat-icon { font-variation-settings: 'FILL' 1; }
+    .field > label { font-size: 12px; font-weight: 600; color: var(--najda-muted); }
+    .ruler { margin-top: 6px; }
+    .track { position: relative; height: 10px; border-radius: 999px; background: #eeedeb; }
+    .band {
+      position: absolute; top: 0; bottom: 0; border-radius: 999px; background: var(--tone);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 18%, transparent); transition: left 0.2s, right 0.2s;
+    }
+    .ticks { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--najda-muted); }
+    .ruler-caption { margin: 6px 0 0; font-size: 12px; color: var(--najda-text); font-weight: 500; }
+    .inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .big { --mat-form-field-container-height: 56px; }
+    .big input { font-size: 22px; font-weight: 700; }
+    .big [matTextSuffix] { font-size: 14px; color: var(--najda-muted); }
+    .order-error { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--sev-critical); font-size: 13px; }
+    .order-error mat-icon { font-size: 18px; width: 18px; height: 18px; }
+    .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+    .side { display: flex; flex-direction: column; gap: var(--gap-sm); position: sticky; top: 90px; }
+    .info {
+      padding: 22px; border-radius: 24px; background: linear-gradient(160deg, var(--najda-coral-soft) 0%, #fff 60%);
+      border: 1px solid #fbe6df; box-shadow: var(--shadow);
+    }
+    .info ul { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+    .info li { display: flex; gap: 12px; font-size: 13px; line-height: 1.5; }
+    .info li mat-icon { flex: none; color: var(--najda-coral); background: #fff; border-radius: 10px; padding: 6px; box-sizing: content-box; font-size: 20px; width: 20px; height: 20px; }
+    .note {
+      display: flex; gap: 10px; padding: 14px 16px; border-radius: var(--radius); background: var(--sev-low-bg);
+      color: #2f5f96; font-size: 13px; line-height: 1.5;
+    }
+    .note mat-icon { flex: none; font-size: 20px; width: 20px; height: 20px; }
+    .note p { margin: 0; }
+    @media (max-width: 1180px) { .layout { grid-template-columns: 1fr; } .side { position: static; } }
+    @media (max-width: 640px) { .inputs { grid-template-columns: 1fr; } }
   `,
 })
 export class Thresholds {
@@ -107,7 +253,16 @@ export class Thresholds {
     minSpo2: [DEFAULT_THRESHOLDS.minSpo2, [Validators.required, Validators.min(50), Validators.max(100)]],
     minTemperature: [DEFAULT_THRESHOLDS.minTemperature, [Validators.required, Validators.min(30), Validators.max(42)]],
     maxTemperature: [DEFAULT_THRESHOLDS.maxTemperature, [Validators.required, Validators.min(30), Validators.max(42)]],
-  });
+  }, { validators: minBelowMax });
+
+  /** Valeurs saisies, pour dessiner les réglettes en direct */
+  protected readonly v = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+
+  /** Position (en %) d'une valeur sur l'échelle d'une réglette */
+  protected pct(value: number | null | undefined, lo: number, hi: number): number {
+    const v = Number(value ?? lo);
+    return Math.min(100, Math.max(0, ((v - lo) / (hi - lo)) * 100));
+  }
 
   constructor() {
     // recharge les seuils quand on change de patient dans la barre du haut
@@ -131,14 +286,32 @@ export class Thresholds {
     });
   }
 
+  /** Revient aux seuils par défaut : supprime les seuils personnalisés du patient s'il en a */
   protected resetDefaults(): void {
-    this.form.reset(DEFAULT_THRESHOLDS);
-    this.form.markAsDirty();
+    if (!this.custom()) {
+      this.form.reset(DEFAULT_THRESHOLDS);
+      return;
+    }
+    this.saving.set(true);
+    this.api.deleteThresholds(this.patientId()).subscribe({
+      next: () => {
+        this.form.reset(DEFAULT_THRESHOLDS);
+        this.custom.set(false);
+        this.updatedAt.set(undefined);
+        this.saving.set(false);
+        this.notify.success('Seuils par défaut rétablis');
+      },
+      error: (err) => {
+        this.notify.error(err, 'Impossible de rétablir les seuils par défaut');
+        this.saving.set(false);
+      },
+    });
   }
 
   protected save(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.notify.error(null, 'Corrigez les valeurs signalées avant d\'enregistrer');
       return;
     }
     this.saving.set(true);

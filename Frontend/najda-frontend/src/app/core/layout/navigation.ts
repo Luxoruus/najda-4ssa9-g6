@@ -1,4 +1,4 @@
-/** Menu de l'application : un espace par rôle Keycloak (dossier technique, section 3) */
+/** Navigation : un espace par rôle Keycloak (dossier technique, section 3) */
 export interface NavLink {
   label: string;
   path: string;
@@ -6,43 +6,60 @@ export interface NavLink {
 }
 
 export interface NavSpace {
-  title: string;
+  /** Libellé de l'onglet dans la barre du haut */
+  label: string;
+  icon: string;
   role: string;
+  /** Préfixe d'URL de l'espace (sert à savoir quel onglet est actif) */
+  basePath: string;
+  /** Pages de l'espace (affichées en sous-onglets quand il y en a plusieurs) */
   links: NavLink[];
 }
 
 export const NAVIGATION: NavSpace[] = [
   {
-    title: 'Personne âgée',
+    label: 'Personne âgée',
+    icon: 'elderly',
     role: 'ELDER',
-    links: [{ label: 'Bouton SOS', path: '/senior/sos', icon: 'sos' }],
+    basePath: '/senior',
+    links: [{ label: 'SOS', path: '/senior/sos', icon: 'sos' }],
   },
   {
-    title: 'Famille / aidant',
+    label: 'Famille',
+    icon: 'family_restroom',
     role: 'FAMILY',
+    basePath: '/famille',
     links: [
       { label: 'Signes vitaux', path: '/famille/signes-vitaux', icon: 'monitor_heart' },
       { label: 'Alertes', path: '/famille/alertes', icon: 'notifications_active' },
     ],
   },
   {
-    title: 'Opérateur',
+    label: 'Opérateur',
+    icon: 'support_agent',
     role: 'OPERATOR',
+    basePath: '/operateur',
     links: [{ label: 'Incidents', path: '/operateur', icon: 'emergency' }],
   },
   {
-    title: 'Ambulancier',
+    label: 'Ambulancier',
+    icon: 'ambulance',
     role: 'PARAMEDIC',
+    basePath: '/ambulancier',
     links: [{ label: 'Ma mission', path: '/ambulancier', icon: 'ambulance' }],
   },
   {
-    title: 'Hôpital',
+    label: 'Hôpital',
+    icon: 'local_hospital',
     role: 'HOSPITAL',
+    basePath: '/hopital',
     links: [{ label: 'Arrivées', path: '/hopital', icon: 'local_hospital' }],
   },
   {
-    title: 'Administration',
+    label: 'Admin',
+    icon: 'admin_panel_settings',
     role: 'ADMIN',
+    basePath: '/admin',
     links: [
       { label: 'Appareils', path: '/admin/appareils', icon: 'watch' },
       { label: 'Seuils vitaux', path: '/admin/seuils', icon: 'tune' },

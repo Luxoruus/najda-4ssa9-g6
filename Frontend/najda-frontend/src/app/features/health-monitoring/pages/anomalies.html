@@ -1,0 +1,162 @@
+<div class="page">
+  <app-page-header title="Alertes" subtitle="Consultez et suivez les événements détectés par Najda.">
+    <mat-button-toggle-group class="scope" [value]="scope()" (change)="scope.set($event.value)" hideSingleSelectionIndicator
+                             aria-label="Patients affichés">
+      <mat-button-toggle value="patient">Patient #{{ patientId() }}</mat-button-toggle>
+      <mat-button-toggle value="all">Tous les patients</mat-button-toggle>
+    </mat-button-toggle-group>
+  </app-page-header>
+
+  <!-- Chiffres clés -->
+  @if (!loading() && !unreachable()) {
+    <div class="kpis kpi-row">
+      <div class="kpi"><span class="kpi-icon coral"><mat-icon>notifications_active</mat-icon></span>
+        <div><strong>{{ kpis().total }}</strong><span>Alertes au total</span></div></div>
+      <div class="kpi"><span class="kpi-icon blue"><mat-icon>today</mat-icon></span>
+        <div><strong>{{ kpis().today }}</strong><span>Aujourd'hui</span></div></div>
+      <div class="kpi"><span class="kpi-icon red"><mat-icon>emergency_home</mat-icon></span>
+        <div><strong>{{ kpis().critical }}</strong><span>Critiques</span></div></div>
+      <div class="kpi"><span class="kpi-icon amber"><mat-icon>schedule_send</mat-icon></span>
+        <div><strong>{{ kpis().pending }}</strong><span>En attente de transmission</span></div></div>
+    </div>
+  }
+
+  <!-- Filtres -->
+  <section class="n-card filters">
+    <div class="field search">
+      <label for="alert-search">Rechercher</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="soft">
+        <mat-icon matPrefix>search</mat-icon>
+        <input id="alert-search" matInput placeholder="Détail, type, n° patient…" [value]="search()"
+               (input)="search.set($any($event.target).value)">
+      </mat-form-field>
+    </div>
+    <div class="field">
+      <label>Type d'alerte</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="soft">
+        <mat-select [value]="type()" (selectionChange)="type.set($event.value)" aria-label="Type d'alerte">
+          <mat-option value="">Tous les types</mat-option>
+          @for (t of types; track t) {
+            <mat-option [value]="t">{{ anomalyLabels[t] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="field">
+      <label>Gravité</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="soft">
+        <mat-select [value]="severity()" (selectionChange)="severity.set($event.value)" aria-label="Gravité">
+          <mat-option value="">Toutes</mat-option>
+          @for (s of severities; track s) {
+            <mat-option [value]="s">{{ severityLabels[s] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="field">
+      <label>Statut de transmission</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="soft">
+        <mat-select [value]="transmission()" (selectionChange)="transmission.set($event.value)" aria-label="Transmission">
+          <mat-option value="">Tous</mat-option>
+          <mat-option value="PUBLISHED">Transmis</mat-option>
+          <mat-option value="PENDING_PUBLISH">En attente</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <div class="field">
+      <label>Période</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="soft">
+        <mat-date-range-input [formGroup]="range" [rangePicker]="picker">
+          <input matStartDate formControlName="start" placeholder="Début">
+          <input matEndDate formControlName="end" placeholder="Fin">
+        </mat-date-range-input>
+        <mat-datepicker-toggle matIconSuffix [for]="picker" />
+        <mat-date-range-picker #picker />
+      </mat-form-field>
+    </div>
+    @if (hasFilters()) {
+      <button mat-button class="clear" (click)="clearFilters()"><mat-icon>close</mat-icon> Effacer</button>
+    }
+  </section>
+
+  <section class="n-card table-card">
+    @if (loading()) {
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <div class="skeleton sk-row"></div>
+      }
+    } @else if (unreachable()) {
+      <app-state-panel kind="error" icon="cloud_off" title="Service de surveillance injoignable"
+                       message="Les alertes ne peuvent pas être chargées pour le moment." (retry)="retry()" />
+    } @else if (filtered().length === 0) {
+      @if (hasFilters()) {
+        <app-state-panel icon="filter_alt_off" title="Aucune alerte ne correspond aux filtres"
+                         message="Modifiez ou effacez les filtres pour voir plus de résultats." />
+      } @else {
+        <app-state-panel icon="verified_user" title="Aucune alerte"
+                         message="Najda n'a détecté aucun événement pour le moment." />
+      }
+    }
+
+    <!-- le tableau reste dans la page pour conserver tri et pagination entre deux rafraîchissements -->
+    <div class="table-wrap" [hidden]="loading() || unreachable() || filtered().length === 0">
+      <table mat-table [dataSource]="dataSource" matSort matSortActive="detectedAt" matSortDirection="desc">
+        <ng-container matColumnDef="detectedAt">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Date / Heure</th>
+          <td mat-cell *matCellDef="let a">
+            <div class="date">{{ a.detectedAt | date: 'dd/MM/yyyy' }}</div>
+            <div class="time">{{ a.detectedAt | date: 'HH:mm:ss' }}</div>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="patientId">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Patient</th>
+          <td mat-cell *matCellDef="let a">#{{ a.patientId }}</td>
+        </ng-container>
+        <ng-container matColumnDef="type">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Type</th>
+          <td mat-cell *matCellDef="let a">
+            <span class="type">
+              <span class="type-icon" [class]="a.type">
+                <mat-icon>{{ anomalyIcons[a.type] }}</mat-icon>
+              </span>
+              {{ anomalyLabels[a.type] }}
+            </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="severity">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header start="desc">Gravité</th>
+          <td mat-cell *matCellDef="let a"><app-severity-badge [severity]="a.severity" /></td>
+        </ng-container>
+        <ng-container matColumnDef="details">
+          <th mat-header-cell *matHeaderCellDef>Détails</th>
+          <td mat-cell *matCellDef="let a">{{ a.details }}</td>
+        </ng-container>
+        <ng-container matColumnDef="position">
+          <th mat-header-cell *matHeaderCellDef>Position GPS</th>
+          <td mat-cell *matCellDef="let a" class="gps">
+            @if (a.latitude !== null) {
+              {{ a.latitude | number: '1.4-4' }}, {{ a.longitude | number: '1.4-4' }}
+            } @else {
+              <span class="muted">Non disponible</span>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="publishStatus">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>Transmission</th>
+          <td mat-cell *matCellDef="let a"><app-transmission-badge [status]="a.publishStatus" /></td>
+        </ng-container>
+        <ng-container matColumnDef="action">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let a">
+            <button mat-button class="details-btn" (click)="$event.stopPropagation(); open(a)">
+              Détails <mat-icon iconPositionEnd>chevron_right</mat-icon>
+            </button>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row class="clickable" [class]="'sev-' + row.severity" *matRowDef="let row; columns: columns" (click)="open(row)"></tr>
+      </table>
+      <mat-paginator [pageSizeOptions]="[10, 25, 50]" [pageSize]="10" />
+    </div>
+  </section>
+</div>

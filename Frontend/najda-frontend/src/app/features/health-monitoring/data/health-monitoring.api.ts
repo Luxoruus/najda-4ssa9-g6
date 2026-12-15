@@ -52,10 +52,18 @@ export class HealthMonitoringApi {
     return this.http.put<VitalThreshold>(`${this.base}/thresholds/${patientId}`, request);
   }
 
+  deleteThresholds(patientId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/thresholds/${patientId}`);
+  }
+
   // --- Anomalies et SOS ---
   getAnomalies(patientId?: number): Observable<Anomaly[]> {
     const params = patientId ? new HttpParams().set('patientId', patientId) : undefined;
     return this.http.get<Anomaly[]>(`${this.base}/anomalies`, { params });
+  }
+
+  getAnomaly(id: string): Observable<Anomaly> {
+    return this.http.get<Anomaly>(`${this.base}/anomalies/${id}`);
   }
 
   triggerSos(deviceId: string): Observable<Anomaly> {

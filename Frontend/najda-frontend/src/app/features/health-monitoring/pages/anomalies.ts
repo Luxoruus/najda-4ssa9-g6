@@ -1,115 +1,170 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { AfterViewInit, Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, combineLatest, of, switchMap, timer } from 'rxjs';
-import { MatCardModule } from '@angular/material/card';
-import { MatTableModule } from '@angular/material/table';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { catchError, combineLatest, merge, of, startWith, Subject, switchMap, timer } from 'rxjs';
+import { MatTableDataSource, MatTableModule } from '@angular/material/table';
+import { MatSort, MatSortModule } from '@angular/material/sort';
+import { MatPaginator, MatPaginatorIntl, MatPaginatorModule } from '@angular/material/paginator';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatDialog } from '@angular/material/dialog';
 
 import { HealthMonitoringApi } from '../data/health-monitoring.api';
-import { Anomaly, ANOMALY_LABELS, SEVERITY_LABELS } from '../data/health-monitoring.models';
+import {
+  Anomaly, ANOMALY_ICONS, ANOMALY_LABELS, AnomalyType, PublishStatus, Severity, SEVERITY_LABELS,
+} from '../data/health-monitoring.models';
 import { PatientContextService } from '../../../core/services/patient-context.service';
+import { PageHeader } from '../../../shared/ui/page-header';
+import { SeverityBadge, TransmissionBadge } from '../../../shared/ui/badge';
+import { StatePanel } from '../../../shared/ui/state-panel';
+import { AlertDetail } from './alert-detail';
 
-/** Historique des anomalies détectées (chutes, signes vitaux, SOS) */
+/** Libellés français de la pagination */
+function frenchPaginator(): MatPaginatorIntl {
+  const intl = new MatPaginatorIntl();
+  intl.itemsPerPageLabel = 'Lignes par page';
+  intl.nextPageLabel = 'Page suivante';
+  intl.previousPageLabel = 'Page précédente';
+  intl.firstPageLabel = 'Première page';
+  intl.lastPageLabel = 'Dernière page';
+  intl.getRangeLabel = (page, size, length) =>
+    length === 0 ? '0 sur 0' : `${page * size + 1}–${Math.min((page + 1) * size, length)} sur ${length}`;
+  return intl;
+}
+
+/** Historique des alertes (chutes, signes vitaux anormaux, SOS) avec filtres et détail */
 @Component({
   selector: 'app-anomalies',
-  imports: [DatePipe, DecimalPipe, MatCardModule, MatTableModule, MatIconModule, MatSlideToggleModule, MatTooltipModule],
-  template: `
-    <div class="page">
-      <div class="page-header">
-        <div>
-          <h1>Alertes détectées</h1>
-          <p>Chutes, signes vitaux anormaux et SOS · mise à jour toutes les 5 secondes</p>
-        </div>
-        <mat-slide-toggle [checked]="allPatients()" (change)="allPatients.set($event.checked)">
-          Tous les patients
-        </mat-slide-toggle>
-      </div>
-
-      <mat-card appearance="outlined">
-        @if (anomalies() === null) {
-          <p class="empty-state">Le service Health Monitoring est injoignable.</p>
-        } @else {
-          <table mat-table [dataSource]="anomalies() ?? []">
-            <ng-container matColumnDef="detectedAt">
-              <th mat-header-cell *matHeaderCellDef>Date</th>
-              <td mat-cell *matCellDef="let a">{{ a.detectedAt | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
-            </ng-container>
-            <ng-container matColumnDef="patient">
-              <th mat-header-cell *matHeaderCellDef>Patient</th>
-              <td mat-cell *matCellDef="let a">n°{{ a.patientId }}</td>
-            </ng-container>
-            <ng-container matColumnDef="type">
-              <th mat-header-cell *matHeaderCellDef>Type</th>
-              <td mat-cell *matCellDef="let a">
-                <span class="type"><mat-icon>{{ icon(a) }}</mat-icon>{{ anomalyLabels[a.type] }}</span>
-              </td>
-            </ng-container>
-            <ng-container matColumnDef="severity">
-              <th mat-header-cell *matHeaderCellDef>Gravité</th>
-              <td mat-cell *matCellDef="let a"><span class="severity" [class]="a.severity">{{ severityLabels[a.severity] }}</span></td>
-            </ng-container>
-            <ng-container matColumnDef="details">
-              <th mat-header-cell *matHeaderCellDef>Détails</th>
-              <td mat-cell *matCellDef="let a">{{ a.details }}</td>
-            </ng-container>
-            <ng-container matColumnDef="position">
-              <th mat-header-cell *matHeaderCellDef>Position</th>
-              <td mat-cell *matCellDef="let a">
-                @if (a.latitude !== null) {
-                  {{ a.latitude | number: '1.4-4' }}, {{ a.longitude | number: '1.4-4' }}
-                } @else { — }
-              </td>
-            </ng-container>
-            <ng-container matColumnDef="status">
-              <th mat-header-cell *matHeaderCellDef>Transmise</th>
-              <td mat-cell *matCellDef="let a">
-                @if (a.publishStatus === 'PUBLISHED') {
-                  <mat-icon class="ok" matTooltip="Événement envoyé au service Incident">check_circle</mat-icon>
-                } @else {
-                  <mat-icon class="pending" matTooltip="En attente : RabbitMQ indisponible">schedule</mat-icon>
-                }
-              </td>
-            </ng-container>
-
-            <tr mat-header-row *matHeaderRowDef="columns()"></tr>
-            <tr mat-row *matRowDef="let row; columns: columns()"></tr>
-            <tr class="mat-row" *matNoDataRow>
-              <td class="empty-state" [attr.colspan]="columns().length">Aucune alerte</td>
-            </tr>
-          </table>
-        }
-      </mat-card>
-    </div>
-  `,
-  styles: `
-    .type { display: inline-flex; align-items: center; gap: 6px; }
-    .type mat-icon { font-size: 20px; width: 20px; height: 20px; }
-    .ok { color: var(--najda-ok); }
-    .pending { color: var(--najda-warning); }
-  `,
+  imports: [
+    DatePipe, DecimalPipe, ReactiveFormsModule, MatTableModule, MatSortModule, MatPaginatorModule, MatIconModule,
+    MatButtonModule, MatFormFieldModule, MatInputModule, MatSelectModule, MatButtonToggleModule, MatDatepickerModule,
+    PageHeader, SeverityBadge, TransmissionBadge, StatePanel,
+  ],
+  providers: [{ provide: MatPaginatorIntl, useFactory: frenchPaginator }],
+  templateUrl: './anomalies.html',
+  styleUrl: './anomalies.scss',
 })
-export class Anomalies {
+export class Anomalies implements AfterViewInit {
   private readonly api = inject(HealthMonitoringApi);
-  private readonly patientId = inject(PatientContextService).patientId;
+  private readonly dialog = inject(MatDialog);
+  protected readonly patientId = inject(PatientContextService).patientId;
+
   protected readonly anomalyLabels: Record<string, string> = ANOMALY_LABELS;
+  protected readonly anomalyIcons: Record<string, string> = ANOMALY_ICONS;
   protected readonly severityLabels: Record<string, string> = SEVERITY_LABELS;
-  protected readonly allPatients = signal(false);
+  protected readonly types = Object.keys(ANOMALY_LABELS) as AnomalyType[];
+  protected readonly severities: Severity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
+  protected readonly columns = ['detectedAt', 'patientId', 'type', 'severity', 'details', 'position', 'publishStatus', 'action'];
 
-  protected readonly columns = computed(() => [
-    'detectedAt', ...(this.allPatients() ? ['patient'] : []), 'type', 'severity', 'details', 'position', 'status',
-  ]);
+  // --- Filtres ---
+  protected readonly scope = signal<'patient' | 'all'>('patient');
+  protected readonly search = signal('');
+  protected readonly type = signal<AnomalyType | ''>('');
+  protected readonly severity = signal<Severity | ''>('');
+  protected readonly transmission = signal<PublishStatus | ''>('');
+  protected readonly range = new FormGroup({
+    start: new FormControl<Date | null>(null),
+    end: new FormControl<Date | null>(null),
+  });
+  private readonly rangeValue = toSignal(this.range.valueChanges, { initialValue: this.range.value });
 
-  protected readonly anomalies = toSignal(
-    combineLatest([toObservable(this.patientId), toObservable(this.allPatients), timer(0, 5000)]).pipe(
-      switchMap(([patientId, all]) =>
-        this.api.getAnomalies(all ? undefined : patientId).pipe(catchError(() => of(null)))),
+  private readonly reload$ = new Subject<void>();
+
+  /** Alertes rechargées toutes les 5 s ; undefined = chargement, null = service injoignable */
+  private readonly anomalies = toSignal(
+    combineLatest([toObservable(this.patientId), toObservable(this.scope)]).pipe(
+      switchMap(([patientId, scope]) => merge(timer(0, 5000), this.reload$).pipe(
+        switchMap(() => this.api.getAnomalies(scope === 'all' ? undefined : patientId).pipe(catchError(() => of(null)))),
+        startWith(undefined),
+      )),
     ),
   );
 
-  protected icon(a: Anomaly): string {
-    return a.type === 'FALL' ? 'personal_injury' : a.type === 'SOS' ? 'sos' : 'monitor_heart';
+  protected readonly loading = computed(() => this.anomalies() === undefined);
+  protected readonly unreachable = computed(() => this.anomalies() === null);
+
+  protected readonly filtered = computed(() => {
+    const text = this.search().trim().toLowerCase();
+    const { start, end } = this.rangeValue();
+    const endOfDay = end ? new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59) : null;
+    return (this.anomalies() ?? []).filter((a) => {
+      const at = new Date(a.detectedAt);
+      return (!this.type() || a.type === this.type())
+        && (!this.severity() || a.severity === this.severity())
+        && (!this.transmission() || a.publishStatus === this.transmission())
+        && (!start || at >= start)
+        && (!endOfDay || at <= endOfDay)
+        && (!text || `${a.details} ${ANOMALY_LABELS[a.type]} ${a.patientId}`.toLowerCase().includes(text));
+    });
+  });
+
+  /** Chiffres clés affichés dans l'en-tête (sur la sélection patient / tous les patients, avant filtres) */
+  protected readonly kpis = computed(() => {
+    const list = this.anomalies() ?? [];
+    const today = new Date().toDateString();
+    return {
+      total: list.length,
+      critical: list.filter((a) => a.severity === 'CRITICAL').length,
+      pending: list.filter((a) => a.publishStatus === 'PENDING_PUBLISH').length,
+      today: list.filter((a) => new Date(a.detectedAt).toDateString() === today).length,
+    };
+  });
+
+  protected readonly hasFilters = computed(() =>
+    !!(this.search() || this.type() || this.severity() || this.transmission()
+      || this.rangeValue().start || this.rangeValue().end));
+
+  protected readonly dataSource = new MatTableDataSource<Anomaly>([]);
+  private readonly sort = viewChild(MatSort);
+  private readonly paginator = viewChild(MatPaginator);
+
+  constructor() {
+    effect(() => {
+      this.dataSource.data = this.filtered();
+    });
+    // le tableau n'existe qu'une fois les données chargées : on rebranche tri et pagination
+    effect(() => {
+      this.dataSource.sort = this.sort() ?? null;
+      this.dataSource.paginator = this.paginator() ?? null;
+    });
+    this.dataSource.sortingDataAccessor = (a, column) =>
+      column === 'detectedAt' ? new Date(a.detectedAt).getTime()
+        : column === 'severity' ? this.severities.length - this.severities.indexOf(a.severity)
+          : (a as unknown as Record<string, string | number>)[column];
+  }
+
+  ngAfterViewInit(): void {
+    this.dataSource.sort = this.sort() ?? null;
+    this.dataSource.paginator = this.paginator() ?? null;
+  }
+
+  protected clearFilters(): void {
+    this.search.set('');
+    this.type.set('');
+    this.severity.set('');
+    this.transmission.set('');
+    this.range.reset();
+  }
+
+  protected retry(): void {
+    this.reload$.next();
+  }
+
+  protected open(anomaly: Anomaly): void {
+    this.dialog.open(AlertDetail, {
+      data: anomaly,
+      width: '460px',
+      maxWidth: '100vw',
+      height: '100vh',
+      position: { right: '0', top: '0' },
+      panelClass: 'side-panel',
+      autoFocus: false,
+    });
   }
 }

@@ -1,11 +1,7 @@
 import { Routes } from '@angular/router';
 
-/** Écrans du Health Monitoring Service (Samar Zeidi), répartis dans les espaces par rôle */
-export const SENIOR_ROUTES: Routes = [
-  { path: 'sos', title: 'SOS · Najda', loadComponent: () => import('./pages/sos').then((m) => m.Sos) },
-  { path: '', pathMatch: 'full', redirectTo: 'sos' },
-];
-
+/** Écrans du Health Monitoring Service (Samar Zeidi), répartis dans les espaces par rôle.
+ * Le SOS (espace personne âgée) est déclaré dans app.routes.ts car il s'affiche en plein écran. */
 export const FAMILY_ROUTES: Routes = [
   {
     path: 'signes-vitaux',

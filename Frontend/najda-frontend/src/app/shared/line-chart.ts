@@ -3,17 +3,23 @@ import { Chart, registerables } from 'chart.js';
 
 Chart.register(...registerables);
 
-/** Graphique en courbe réutilisable (Chart.js), avec zones de seuil min/max facultatives */
+/**
+ * Graphique réutilisable (Chart.js) : courbe lissée, seuils min/max en pointillés,
+ * légende, heures en abscisse et infobulles avec l'unité.
+ */
 @Component({
   selector: 'app-line-chart',
-  template: `<div class="wrapper"><canvas #canvas></canvas></div>`,
-  styles: `.wrapper { position: relative; height: 220px; }`,
+  template: `<div class="wrapper" [style.height.px]="height()"><canvas #canvas></canvas></div>`,
+  styles: `.wrapper { position: relative; }`,
 })
 export class LineChart implements OnDestroy {
   readonly labels = input.required<string[]>();
   readonly values = input.required<(number | null)[]>();
   readonly label = input('');
-  readonly color = input('#c62828');
+  readonly unit = input('');
+  readonly color = input('#f4775b');
+  readonly height = input(190);
+  readonly showLegend = input(true);
   readonly min = input<number | null>(null);
   readonly max = input<number | null>(null);
   readonly suggestedMin = input<number | undefined>(undefined);
@@ -32,8 +38,36 @@ export class LineChart implements OnDestroy {
           maintainAspectRatio: false,
           animation: false,
           interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { display: true, position: 'bottom' } },
-          scales: { x: { ticks: { maxTicksLimit: 8 } } },
+          plugins: {
+            legend: {
+              display: this.showLegend(),
+              position: 'bottom',
+              align: 'start',
+              labels: { boxWidth: 18, boxHeight: 2, color: '#849097', font: { size: 11 }, padding: 12 },
+            },
+            tooltip: {
+              backgroundColor: '#263238',
+              padding: 10,
+              cornerRadius: 10,
+              titleFont: { size: 11 },
+              bodyFont: { size: 12 },
+              callbacks: {
+                label: (ctx) => ` ${ctx.dataset.label} : ${ctx.formattedValue} ${this.unit()}`,
+              },
+            },
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { maxTicksLimit: 6, color: '#849097', font: { size: 11 }, maxRotation: 0 },
+            },
+            y: {
+              grid: { color: '#f3f2f0' },
+              border: { display: false },
+              ticks: { maxTicksLimit: 5, color: '#849097', font: { size: 11 } },
+            },
+          },
         },
       });
       this.update();
@@ -42,34 +76,45 @@ export class LineChart implements OnDestroy {
   }
 
   private update(): void {
-    // lire les signaux à chaque passage pour que l'effet se relance quand ils changent
+    // lire tous les signaux pour que l'effet se relance quand ils changent
     const labels = this.labels();
     const values = this.values();
     const min = this.min();
     const max = this.max();
     const color = this.color();
+    const label = this.label();
     if (!this.chart) {
       return;
     }
     const thresholdLine = (value: number, name: string) => ({
       label: name,
       data: labels.map(() => value),
-      borderColor: '#9e9e9e',
-      borderDash: [6, 4],
-      borderWidth: 1,
+      borderColor: '#c9c6c1',
+      backgroundColor: '#c9c6c1',
+      borderDash: [5, 5],
+      borderWidth: 1.2,
       pointRadius: 0,
+      pointHoverRadius: 0,
       fill: false,
     });
+
+    const ctx = this.canvas().nativeElement.getContext('2d');
+    const gradient = ctx?.createLinearGradient(0, 0, 0, this.height());
+    gradient?.addColorStop(0, color + '33');
+    gradient?.addColorStop(1, color + '00');
+
     this.chart.data.labels = labels;
     this.chart.data.datasets = [
       {
-        label: this.label(),
+        label,
         data: values,
         borderColor: color,
-        backgroundColor: color + '22',
+        backgroundColor: gradient ?? color + '22',
         borderWidth: 2,
-        pointRadius: 2,
-        tension: 0.3,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        pointHoverBackgroundColor: color,
+        tension: 0.4,
         fill: true,
         spanGaps: true,
       },

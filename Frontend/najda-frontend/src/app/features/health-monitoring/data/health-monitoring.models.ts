@@ -81,6 +81,12 @@ export const ANOMALY_LABELS: Record<AnomalyType, string> = {
   SOS: 'SOS manuel',
 };
 
+export const ANOMALY_ICONS: Record<AnomalyType, string> = {
+  FALL: 'personal_injury',
+  VITAL_SIGN: 'monitor_heart',
+  SOS: 'sos',
+};
+
 export const SEVERITY_LABELS: Record<Severity, string> = {
   LOW: 'Faible',
   MEDIUM: 'Moyenne',
@@ -89,14 +95,14 @@ export const SEVERITY_LABELS: Record<Severity, string> = {
 };
 
 export const DEVICE_TYPE_LABELS: Record<DeviceType, string> = {
-  SMARTWATCH: 'Montre connectée',
+  SMARTWATCH: 'Montre',
   SENSOR: 'Capteur',
   SIMULATOR: 'Simulateur',
 };
 
 export const SCENARIO_LABELS: Record<SimulationScenario, string> = {
   NORMAL: 'Constantes normales',
-  FALL: 'Chute',
+  FALL: 'Chute détectée',
   LOW_SPO2: 'SpO2 basse',
   HIGH_HEART_RATE: 'Pouls élevé',
 };
@@ -109,3 +115,24 @@ export const DEFAULT_THRESHOLDS: ThresholdRequest = {
   minTemperature: 35.5,
   maxTemperature: 38.5,
 };
+
+/** Au-delà de ce délai sans mesure, la montre est considérée hors ligne (les valeurs affichées sont anciennes) */
+export const DEVICE_OFFLINE_AFTER_MS = 2 * 60_000;
+
+/** « il y a 4 s », « il y a 12 min »… */
+export function timeAgo(date: string | Date | null | undefined, now = Date.now()): string {
+  if (!date) {
+    return 'jamais';
+  }
+  const seconds = Math.max(0, Math.round((now - new Date(date).getTime()) / 1000));
+  if (seconds < 60) {
+    return `il y a ${seconds} s`;
+  }
+  if (seconds < 3600) {
+    return `il y a ${Math.round(seconds / 60)} min`;
+  }
+  if (seconds < 86_400) {
+    return `il y a ${Math.round(seconds / 3600)} h`;
+  }
+  return `il y a ${Math.round(seconds / 86_400)} j`;
+}

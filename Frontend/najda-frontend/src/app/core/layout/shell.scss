@@ -1,87 +1,231 @@
 :host {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
+  display: block;
+  min-height: 100vh;
+  --mat-badge-background-color: var(--sev-critical);
 }
 
 .topbar {
-  background: #b71c1c;
-  color: #fff;
-  gap: 12px;
-  position: relative;
-  z-index: 2;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 68px;
+  padding: 0 32px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--najda-border);
 }
 
 .brand {
   display: flex;
+  text-decoration: none;
+  flex: none;
+}
+
+.spaces {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.space-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--najda-muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+
+  mat-icon {
+    font-size: 19px;
+    width: 19px;
+    height: 19px;
+  }
+
+  &:hover {
+    background: #f6f5f3;
+    color: var(--najda-text);
+  }
+
+  &.active {
+    background: var(--najda-coral-soft);
+    color: var(--najda-coral-deep);
+    font-weight: 600;
+  }
+}
+
+.actions {
+  display: flex;
   align-items: center;
   gap: 10px;
-  color: inherit;
-  text-decoration: none;
+  flex: none;
 }
 
-.brand-icon {
-  font-size: 28px;
-  width: 28px;
-  height: 28px;
-}
-
-.brand-name {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-}
-
-.brand-tagline {
+.patient {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 4px 0 4px;
+  border: 1px solid var(--najda-border);
+  border-radius: 12px;
+  background: #fff;
   font-size: 13px;
-  opacity: 0.85;
-  font-weight: 400;
+
+  .avatar-mini {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--najda-coral-soft);
+    color: var(--najda-coral);
+    margin-right: 8px;
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .patient-label {
+    color: var(--najda-muted);
+  }
+
+  input {
+    width: 36px;
+    border: none;
+    outline: none;
+    font: inherit;
+    font-weight: 700;
+    color: var(--najda-text);
+    background: transparent;
+    -moz-appearance: textfield;
+
+    &::-webkit-outer-spin-button, &::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+    }
+  }
+
+  .step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    width: 26px;
+    height: 30px;
+    padding: 0;
+    cursor: pointer;
+    color: var(--najda-muted);
+
+    mat-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+    }
+
+    &:hover {
+      background: var(--najda-coral-soft);
+      color: var(--najda-coral);
+    }
+  }
 }
 
-.spacer {
-  flex: 1;
+.round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--najda-border);
+  background: #fff;
+  color: var(--najda-text);
+  text-decoration: none;
+
+  mat-icon {
+    font-size: 21px;
+    width: 21px;
+    height: 21px;
+  }
 }
 
-.patient-field {
-  width: 120px;
-  font-size: 14px;
-  --mat-form-field-container-height: 40px;
-  --mat-form-field-container-vertical-padding: 8px;
-  --mdc-outlined-text-field-label-text-color: #fff;
-  --mdc-outlined-text-field-input-text-color: #fff;
-  --mdc-outlined-text-field-outline-color: rgba(255, 255, 255, 0.7);
-  --mat-form-field-outlined-label-text-color: #fff;
-  --mat-form-field-outlined-input-text-color: #fff;
-  --mat-form-field-outlined-outline-color: rgba(255, 255, 255, 0.7);
-  --mat-form-field-outlined-focus-label-text-color: #fff;
-  --mat-form-field-outlined-focus-outline-color: #fff;
-  --mat-form-field-outlined-hover-outline-color: #fff;
-  --mat-form-field-outlined-hover-label-text-color: #fff;
-  --mat-form-field-outlined-caret-color: #fff;
+.avatar {
+  background: var(--najda-text);
+  border-color: var(--najda-text);
+  color: #fff;
 }
 
-.container {
-  flex: 1;
+.subnav {
+  display: flex;
+  gap: 4px;
+  max-width: 1376px;
+  margin: 0 auto;
+  padding: 18px 32px 0;
+  box-sizing: border-box;
 }
 
-.sidenav {
-  width: 250px;
-  border-right: 1px solid #e6e0e0;
-  background: var(--najda-surface);
-  padding-top: 8px;
-}
-
-.space-title {
-  padding: 12px 16px 0;
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
+.sub-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
   color: var(--najda-muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover {
+    color: var(--najda-text);
+  }
+
+  &.active {
+    color: var(--najda-text);
+    background: #fff;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--najda-border);
+  }
 }
 
-@media (max-width: 900px) {
-  .brand-tagline {
+// Tablette : icônes seules dans la barre du haut
+@media (max-width: 1180px) {
+  .topbar {
+    gap: 12px;
+    padding: 0 16px;
+  }
+
+  .space-pill span {
+    display: none;
+  }
+
+  .subnav {
+    padding: 14px 16px 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .patient-label, .avatar {
     display: none;
   }
 }

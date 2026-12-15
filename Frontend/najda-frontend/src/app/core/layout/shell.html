@@ -1,37 +1,46 @@
-<mat-toolbar class="topbar">
-  <a class="brand" routerLink="/">
-    <mat-icon class="brand-icon">emergency</mat-icon>
-    <span class="brand-name">Najda</span>
-    <span class="brand-tagline">Détection d'urgence pour les personnes âgées</span>
+<header class="topbar">
+  <a class="brand" routerLink="/" aria-label="Najda — accueil">
+    <app-logo [size]="30" />
   </a>
-  <span class="spacer"></span>
-  <mat-form-field class="patient-field" appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Patient n°</mat-label>
-    <input matInput type="number" min="1"
-           [ngModel]="patientContext.patientId()"
-           (ngModelChange)="onPatientChange($event)">
-  </mat-form-field>
-</mat-toolbar>
 
-<mat-sidenav-container class="container">
-  <mat-sidenav mode="side" opened class="sidenav">
+  <nav class="spaces">
     @for (space of navigation; track space.role) {
-      <div class="space">
-        <div class="space-title">{{ space.title }}</div>
-        <mat-nav-list>
-          @for (link of space.links; track link.path) {
-            <a mat-list-item [routerLink]="link.path" routerLinkActive #rla="routerLinkActive"
-               [activated]="rla.isActive">
-              <mat-icon matListItemIcon>{{ link.icon }}</mat-icon>
-              <span matListItemTitle>{{ link.label }}</span>
-            </a>
-          }
-        </mat-nav-list>
-      </div>
+      <a class="space-pill" [routerLink]="space.links[0].path" [class.active]="activeSpace() === space">
+        <mat-icon>{{ space.icon }}</mat-icon>
+        <span>{{ space.label }}</span>
+      </a>
     }
-  </mat-sidenav>
+  </nav>
 
-  <mat-sidenav-content>
-    <router-outlet />
-  </mat-sidenav-content>
-</mat-sidenav-container>
+  <div class="actions">
+    <div class="patient" matTooltip="Patient consulté (sera remplacé par le compte connecté)">
+      <span class="avatar-mini"><mat-icon>person</mat-icon></span>
+      <span class="patient-label">Patient #</span>
+      <input type="number" min="1" [value]="patientContext.patientId()"
+             (change)="onPatientInput($any($event.target).value)" aria-label="Numéro du patient">
+      <button class="step" (click)="changePatient(-1)" aria-label="Patient précédent"><mat-icon>chevron_left</mat-icon></button>
+      <button class="step" (click)="changePatient(1)" aria-label="Patient suivant"><mat-icon>chevron_right</mat-icon></button>
+    </div>
+    <a class="round" routerLink="/famille/alertes" matTooltip="Alertes de la dernière heure"
+       [matBadge]="recentAlerts() || null" matBadgeColor="warn" matBadgeSize="small">
+      <mat-icon>notifications</mat-icon>
+    </a>
+    <span class="round avatar" matTooltip="Connexion Keycloak à venir"><mat-icon>account_circle</mat-icon></span>
+  </div>
+</header>
+
+@if (activeSpace(); as space) {
+  @if (space.links.length > 1) {
+    <nav class="subnav">
+      @for (link of space.links; track link.path) {
+        <a class="sub-pill" [routerLink]="link.path" routerLinkActive="active">
+          <mat-icon>{{ link.icon }}</mat-icon>{{ link.label }}
+        </a>
+      }
+    </nav>
+  }
+}
+
+<main class="content">
+  <router-outlet />
+</main>

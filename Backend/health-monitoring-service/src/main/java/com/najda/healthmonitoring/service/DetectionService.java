@@ -23,6 +23,7 @@ import java.util.Optional;
  * Règles de détection (dossier technique, section 6.2) :
  * - chute (indicateur ou accélération >= 3 g) : anomalie CRITICAL immédiate ;
  * - signe vital : il faut 3 mesures anormales consécutives ;
+ * - sauf valeur critique (SpO2 < 85 %, pouls < 40 ou > 150 bpm, température < 34 ou > 40 °C) : alerte immédiate ;
  * - même patient + même type : pas de nouvelle anomalie avant 5 minutes, sauf si la gravité augmente.
  */
 @Service
@@ -55,17 +56,21 @@ public class DetectionService {
             return Optional.empty();
         }
 
-        // Une seule valeur anormale peut venir d'un capteur mal placé : on exige 3 mesures anormales de suite
-        List<Measurement> lastMeasurements =
-                measurementRepository.findTop3ByPatientIdOrderByTimestampDesc(measurement.getPatientId());
-        boolean allAbnormal = lastMeasurements.size() >= CONSECUTIVE_ABNORMAL
-                && lastMeasurements.stream().noneMatch(m -> abnormalities(m, threshold).isEmpty());
-        if (!allAbnormal) {
-            return Optional.empty();
+        Severity severity = vitalSeverity(measurement, threshold);
+
+        // Une seule valeur anormale peut venir d'un capteur mal placé : on exige 3 mesures anormales de suite.
+        // Exception : une valeur critique est un danger immédiat, l'alerte part dès la première mesure.
+        if (severity != Severity.CRITICAL) {
+            List<Measurement> lastMeasurements =
+                    measurementRepository.findTop3ByPatientIdOrderByTimestampDesc(measurement.getPatientId());
+            boolean allAbnormal = lastMeasurements.size() >= CONSECUTIVE_ABNORMAL
+                    && lastMeasurements.stream().noneMatch(m -> abnormalities(m, threshold).isEmpty());
+            if (!allAbnormal) {
+                return Optional.empty();
+            }
         }
 
-        return raise(measurement, AnomalyType.VITAL_SIGN, vitalSeverity(measurement, threshold),
-                String.join(", ", problems));
+        return raise(measurement, AnomalyType.VITAL_SIGN, severity, String.join(", ", problems));
     }
 
     private boolean isFall(Measurement m) {
@@ -97,7 +102,9 @@ public class DetectionService {
     private Severity vitalSeverity(Measurement m, VitalThreshold t) {
         Integer hr = m.getHeartRate();
         Integer spo2 = m.getSpo2();
-        if ((spo2 != null && spo2 < 85) || (hr != null && (hr < 40 || hr > 150))) {
+        Double temp = m.getTemperature();
+        if ((spo2 != null && spo2 < 85) || (hr != null && (hr < 40 || hr > 150))
+                || (temp != null && (temp < 34 || temp > 40))) {
             return Severity.CRITICAL;
         }
         if (spo2 != null && spo2 < 90) {
