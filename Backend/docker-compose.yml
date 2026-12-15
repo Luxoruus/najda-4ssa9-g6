@@ -69,7 +69,6 @@ services:
       - "8180:8180"
     volumes:
       - ./keycloak/realm-najda.json:/opt/keycloak/data/import/realm-najda.json:ro
-      - keycloak-data:/opt/keycloak/data/h2
     healthcheck:
       # l'image ne contient pas curl : requete HTTP brute sur le port de gestion (9000)
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
@@ -334,7 +333,6 @@ services:
   #       condition: service_healthy
 
 volumes:
-  keycloak-data:
   mongo-health-data:
   postgres-incident-data:
   mysql-hospital-data:

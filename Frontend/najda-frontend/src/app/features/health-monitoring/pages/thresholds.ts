@@ -14,6 +14,7 @@ import { PatientContextService } from '../../../core/services/patient-context.se
 import { NotificationService } from '../../../core/services/notification.service';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Badge } from '../../../shared/ui/badge';
+import { NAJDA_VITAL_ICONS } from '../../../shared/ui/najda-assets';
 
 /** Le minimum doit rester strictement inférieur au maximum (pouls et température) */
 function minBelowMax(control: AbstractControl): ValidationErrors | null {
@@ -50,7 +51,7 @@ function minBelowMax(control: AbstractControl): ValidationErrors | null {
           <!-- Fréquence cardiaque -->
           <section class="group hr">
             <div class="group-head">
-              <span class="g-icon"><mat-icon>favorite</mat-icon></span>
+              <img class="g-icon" [src]="icons.hr" alt="" aria-hidden="true" width="46" height="46">
               <div>
                 <h2 class="n-card-title">Fréquence cardiaque</h2>
                 <p class="n-card-sub">Une alerte est créée en dehors de cette plage.</p>
@@ -89,7 +90,7 @@ function minBelowMax(control: AbstractControl): ValidationErrors | null {
           <!-- SpO2 -->
           <section class="group spo2">
             <div class="group-head">
-              <span class="g-icon"><mat-icon>spo2</mat-icon></span>
+              <img class="g-icon" [src]="icons.spo2" alt="" aria-hidden="true" width="46" height="46">
               <div>
                 <h2 class="n-card-title">Saturation en oxygène</h2>
                 <p class="n-card-sub">Une alerte est créée sous cette valeur.</p>
@@ -118,7 +119,7 @@ function minBelowMax(control: AbstractControl): ValidationErrors | null {
           <!-- Température -->
           <section class="group temp">
             <div class="group-head">
-              <span class="g-icon"><mat-icon>device_thermostat</mat-icon></span>
+              <img class="g-icon" [src]="icons.temp" alt="" aria-hidden="true" width="46" height="46">
               <div>
                 <h2 class="n-card-title">Température</h2>
                 <p class="n-card-sub">Une alerte est créée en dehors de cette plage.</p>
@@ -199,11 +200,7 @@ function minBelowMax(control: AbstractControl): ValidationErrors | null {
     .group.spo2 { --tone: var(--vital-spo2); --tone-bg: var(--vital-spo2-bg); }
     .group.temp { --tone: var(--vital-temp); --tone-bg: var(--vital-temp-bg); }
     .group-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
-    .g-icon {
-      display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 15px;
-      background: var(--tone); color: #fff; box-shadow: 0 8px 18px color-mix(in srgb, var(--tone) 35%, transparent);
-    }
-    .g-icon mat-icon { font-variation-settings: 'FILL' 1; }
+    .g-icon { flex: none; width: 44px; height: 44px; object-fit: contain; }
     .field > label { font-size: 12px; font-weight: 600; color: var(--najda-muted); }
     .ruler { margin-top: 6px; }
     .track { position: relative; height: 10px; border-radius: 999px; background: #eeedeb; }
@@ -239,6 +236,7 @@ function minBelowMax(control: AbstractControl): ValidationErrors | null {
   `,
 })
 export class Thresholds {
+  protected readonly icons = NAJDA_VITAL_ICONS;
   private readonly api = inject(HealthMonitoringApi);
   private readonly notify = inject(NotificationService);
   protected readonly patientId = inject(PatientContextService).patientId;
@@ -273,7 +271,7 @@ export class Thresholds {
     this.api.getThresholds(patientId).subscribe({
       next: (t) => {
         this.form.reset(t);
-        this.custom.set(true);
+        this.custom.set(t.custom ?? true);
         this.updatedAt.set(t.updatedAt);
       },
       error: (err: HttpErrorResponse) => {

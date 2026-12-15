@@ -1,5 +1,6 @@
 package com.najda.healthmonitoring.service;
 
+import com.najda.healthmonitoring.dto.ThresholdResponse;
 import com.najda.healthmonitoring.dto.ThresholdRequest;
 import com.najda.healthmonitoring.entity.VitalThreshold;
 import com.najda.healthmonitoring.exception.BadRequestException;
@@ -43,6 +44,13 @@ public class ThresholdService {
     public VitalThreshold findByPatientId(Long patientId) {
         return thresholdRepository.findById(patientId)
                 .orElseThrow(() -> new ResourceNotFoundException("Aucun seuil défini pour la personne " + patientId));
+    }
+
+    /** Seuils appliqués à la personne : personnalisés, sinon ceux par défaut de la détection */
+    public ThresholdResponse findEffective(Long patientId) {
+        return thresholdRepository.findById(patientId)
+                .map(t -> ThresholdResponse.of(patientId, t, true))
+                .orElseGet(() -> ThresholdResponse.of(patientId, DetectionService.defaultThreshold(), false));
     }
 
     public void delete(Long patientId) {

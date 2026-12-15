@@ -43,7 +43,7 @@ const ROUTING_KEYS: Record<AnomalyType, string> = {
         <p class="details">{{ a.details }}</p>
         <dl>
           <dt>Patient</dt><dd>Patient #{{ a.patientId }}</dd>
-          <dt>Appareil</dt><dd class="mono">{{ a.deviceId }}</dd>
+          <dt>Appareil</dt><dd>{{ deviceSerial() ?? a.deviceId }}</dd>
           <dt>Identifiant</dt><dd class="mono">{{ a.id }}</dd>
         </dl>
       </section>
@@ -94,7 +94,7 @@ const ROUTING_KEYS: Record<AnomalyType, string> = {
           </li>
           @if (a.publishStatus === 'PUBLISHED') {
             <li class="done">
-              <strong>Transmise au centre d'urgence</strong>
+              <strong>Transmise à la plateforme d'urgence</strong>
               <span>Événement <code>{{ routingKey }}</code> envoyé au service Incident</span>
             </li>
           } @else {
@@ -154,6 +154,15 @@ export class AlertDetail {
   protected readonly labels: Record<string, string> = ANOMALY_LABELS;
   protected readonly icons: Record<string, string> = ANOMALY_ICONS;
   protected readonly routingKey = ROUTING_KEYS[this.a.type];
+
+  /** Numéro de série de l'appareil (ex. SIM-001) ; null si l'appareil n'est plus trouvé */
+  protected readonly deviceSerial = toSignal(
+    this.api.getDevices(this.a.patientId).pipe(
+      map((devices) => devices.find((d) => d.id === this.a.deviceId)?.serialNumber ?? null),
+      catchError(() => of(null)),
+    ),
+    { initialValue: null },
+  );
 
   /** Mesure à l'origine de l'alerte (recherchée autour de l'heure de détection) ; null si introuvable */
   protected readonly measurement = toSignal(

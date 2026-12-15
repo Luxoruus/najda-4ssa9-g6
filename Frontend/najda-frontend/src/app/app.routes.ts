@@ -55,7 +55,7 @@ export const routes: Routes = [
         data: {
           roles: ['HOSPITAL', 'ADMIN'],
           title: 'Arrivées', subtitle: 'Patients en route vers l\'établissement.',
-          icon: 'local_hospital', service: 'Hospital Service',
+          icon: 'local_hospital', service: 'Hospital Service', art: 'shield',
         },
       },
       {

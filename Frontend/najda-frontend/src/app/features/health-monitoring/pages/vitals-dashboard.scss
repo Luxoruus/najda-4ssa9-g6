@@ -408,6 +408,12 @@
   }
 }
 
+.f-icon.f-img {
+  object-fit: contain;
+  background: none !important;
+  border-radius: 0;
+}
+
 .f-icon {
   display: inline-flex;
   align-items: center;

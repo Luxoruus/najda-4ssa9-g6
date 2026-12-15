@@ -10,6 +10,7 @@ import { HealthMonitoringApi } from '../data/health-monitoring.api';
 import { Anomaly } from '../data/health-monitoring.models';
 import { PatientContextService } from '../../../core/services/patient-context.service';
 import { Logo } from '../../../shared/ui/logo';
+import { NAJDA_STATES } from '../../../shared/ui/najda-assets';
 import { AuthService } from '../../../core/auth/auth.service';
 
 /**
@@ -38,15 +39,15 @@ import { AuthService } from '../../../core/auth/auth.service';
         @if (sent(); as alert) {
           <!-- Confirmation : le serveur a enregistré l'alerte ; on affiche ensuite le vrai statut de transmission -->
           <div class="confirm" role="status" aria-live="polite">
-            <span class="check"><mat-icon>check</mat-icon></span>
+            <img class="art" [src]="states.success" alt="" aria-hidden="true" width="180" height="180">
             <h1>ALERTE ENVOYÉE !</h1>
             <p class="lead">Votre demande d'aide est bien enregistrée.</p>
             @if (alert.publishStatus === 'PUBLISHED') {
-              <p class="transmission ok"><mat-icon>verified</mat-icon> Transmise au centre d'urgence</p>
+              <p class="transmission ok"><mat-icon>verified</mat-icon> Transmise à la plateforme d'urgence Najda</p>
             } @else {
-              <p class="transmission wait"><span class="spinner"></span> Transmission au centre d'urgence en cours…</p>
+              <p class="transmission wait"><span class="spinner"></span> Transmission à la plateforme d'urgence en cours…</p>
             }
-            <p>Restez calme et, si vous le pouvez, restez où vous êtes.</p>
+            <p>Votre famille et l'opérateur Najda sont prévenus. Restez calme et, si vous le pouvez, restez où vous êtes.</p>
             @if (alert.publishStatus !== 'PUBLISHED') {
               <p class="call">Si c'est très urgent, appelez aussi le <strong>190</strong>.</p>
             }
@@ -56,7 +57,7 @@ import { AuthService } from '../../../core/auth/auth.service';
         } @else if (failed()) {
           <!-- Échec : l'alerte n'est PAS partie -->
           <div class="failure" role="alert">
-            <span class="cross"><mat-icon>priority_high</mat-icon></span>
+            <img class="art" [src]="states.offline" alt="" aria-hidden="true" width="180" height="180">
             <h1>L'alerte n'a pas pu être envoyée</h1>
             <p>Vérifiez la connexion internet de l'appareil, puis réessayez.</p>
             <p class="call">En cas d'urgence, appelez le <strong>190</strong> (SAMU).</p>
@@ -135,6 +136,7 @@ import { AuthService } from '../../../core/auth/auth.service';
     .check { background: var(--st-normal); box-shadow: 0 0 0 18px rgba(72, 163, 107, 0.14); }
     .cross { background: var(--sev-critical); box-shadow: 0 0 0 18px rgba(198, 40, 40, 0.12); }
     .check mat-icon, .cross mat-icon { font-size: 88px; width: 88px; height: 88px; }
+    .art { width: 170px; height: 170px; object-fit: contain; margin-bottom: 24px; }
     .confirm h1 { color: #2f7a4c; }
     .confirm p, .failure p { margin: 6px 0; font-size: 22px; color: #36424a; }
     .confirm .lead { margin: 12px 0 4px; font-size: 28px; font-weight: 600; color: #1d2328; }
@@ -172,6 +174,7 @@ import { AuthService } from '../../../core/auth/auth.service';
       .info { margin-top: 32px; }
       .check, .cross { width: 110px; height: 110px; margin-bottom: 18px; }
       .check mat-icon, .cross mat-icon { font-size: 64px; width: 64px; height: 64px; }
+      .art { width: 120px; height: 120px; margin-bottom: 14px; }
       .back { margin-top: 18px; }
     }
     @media (max-width: 640px) {
@@ -184,6 +187,7 @@ import { AuthService } from '../../../core/auth/auth.service';
   `,
 })
 export class Sos {
+  protected readonly states = NAJDA_STATES;
   private readonly api = inject(HealthMonitoringApi);
   protected readonly auth = inject(AuthService);
   protected readonly patientId = inject(PatientContextService).patientId;

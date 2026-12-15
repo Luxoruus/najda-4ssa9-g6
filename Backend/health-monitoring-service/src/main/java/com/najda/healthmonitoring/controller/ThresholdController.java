@@ -1,6 +1,7 @@
 package com.najda.healthmonitoring.controller;
 
 import com.najda.healthmonitoring.dto.ThresholdRequest;
+import com.najda.healthmonitoring.dto.ThresholdResponse;
 import com.najda.healthmonitoring.entity.VitalThreshold;
 import com.najda.healthmonitoring.service.ThresholdService;
 import jakarta.validation.Valid;
@@ -32,9 +33,10 @@ public class ThresholdController {
         return ResponseEntity.status(status).body(result.threshold());
     }
 
+    /** Toujours 200 : seuils personnalisés, ou seuils par défaut avec custom = false */
     @GetMapping("/{patientId}")
-    public VitalThreshold findByPatientId(@PathVariable Long patientId) {
-        return thresholdService.findByPatientId(patientId);
+    public ThresholdResponse findByPatientId(@PathVariable Long patientId) {
+        return thresholdService.findEffective(patientId);
     }
 
     @DeleteMapping("/{patientId}")

@@ -105,9 +105,9 @@
           </div>
           <div class="banner-note">
             @if (alert.publishStatus === 'PUBLISHED') {
-              <mat-icon>check_circle</mat-icon> Alerte transmise au centre d'urgence.
+              <mat-icon>check_circle</mat-icon> Alerte transmise à la plateforme d'urgence Najda.
             } @else {
-              <mat-icon>schedule</mat-icon> Transmission au centre d'urgence en attente — nouvel essai automatique.
+              <mat-icon>schedule</mat-icon> Transmission à la plateforme d'urgence en attente — nouvel essai automatique.
             }
           </div>
         </div>
@@ -126,7 +126,7 @@
         <app-heart-illustration class="heart" [fast]="health().level === 'critical' && !stale()" />
 
         <div class="float f-hr">
-          <span class="f-icon hr"><mat-icon>favorite</mat-icon></span>
+          <img class="f-icon f-img" [src]="vitalIcons.hr" alt="" aria-hidden="true" width="40" height="40">
           <div>
             <span class="f-label">Pouls</span>
             <strong>{{ latest()?.heartRate ?? '—' }}<small> bpm</small></strong>
@@ -134,7 +134,7 @@
           </div>
         </div>
         <div class="float f-spo2">
-          <span class="f-icon spo2"><mat-icon>water_drop</mat-icon></span>
+          <img class="f-icon f-img" [src]="vitalIcons.spo2" alt="" aria-hidden="true" width="40" height="40">
           <div>
             <span class="f-label">SpO₂</span>
             <strong>{{ latest()?.spo2 ?? '—' }}<small> %</small></strong>
@@ -142,7 +142,7 @@
           </div>
         </div>
         <div class="float f-temp">
-          <span class="f-icon temp"><mat-icon>device_thermostat</mat-icon></span>
+          <img class="f-icon f-img" [src]="vitalIcons.temp" alt="" aria-hidden="true" width="40" height="40">
           <div>
             <span class="f-label">Température</span>
             <strong>{{ latest()?.temperature != null ? (latest()!.temperature | number: '1.1-1') : '—' }}<small> °C</small></strong>
@@ -150,9 +150,9 @@
           </div>
         </div>
         <div class="float f-move">
-          <span class="f-icon move"><mat-icon>directions_walk</mat-icon></span>
+          <img class="f-icon f-img" [src]="vitalIcons.move" alt="" aria-hidden="true" width="40" height="40">
           <div>
-            <span class="f-label">Mouvement</span>
+            <span class="f-label" title="g : unité d'accélération (1 g = pesanteur terrestre)">Accélération</span>
             <strong>{{ latest()?.acceleration != null ? (latest()!.acceleration | number: '1.2-2') : '—' }}<small> g</small></strong>
             <span class="f-state" [class]="moveStatus().tone">{{ stale() ? 'Ancienne' : moveStatus().label }}</span>
           </div>

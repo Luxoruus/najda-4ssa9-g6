@@ -21,6 +21,7 @@ import { MetricCard } from '../../../shared/ui/metric-card';
 import { Badge, BadgeTone, SeverityBadge, TransmissionBadge } from '../../../shared/ui/badge';
 import { StatePanel } from '../../../shared/ui/state-panel';
 import { HeartIllustration } from '../../../shared/ui/heart-illustration';
+import { NAJDA_VITAL_ICONS } from '../../../shared/ui/najda-assets';
 
 const REFRESH_MS = 5000;
 const HISTORY_MINUTES = 60;
@@ -42,6 +43,7 @@ type HealthLevel = 'stable' | 'attention' | 'critical';
   styleUrl: './vitals-dashboard.scss',
 })
 export class VitalsDashboard {
+  protected readonly vitalIcons = NAJDA_VITAL_ICONS;
   private readonly api = inject(HealthMonitoringApi);
   protected readonly patientId = inject(PatientContextService).patientId;
   /** les liens vers l'espace administrateur ne sont proposés qu'à un administrateur */
@@ -63,7 +65,7 @@ export class VitalsDashboard {
           measurements: this.api.getMeasurements(patientId, new Date(Date.now() - HISTORY_MINUTES * 60_000))
             .pipe(catchError(() => of(null))),
           thresholds: this.api.getThresholds(patientId).pipe(
-            map((t) => ({ ...t, custom: true })),
+            map((t) => ({ ...t, custom: t.custom ?? true })),
             catchError(() => of({ ...DEFAULT_THRESHOLDS, custom: false }))),
           anomalies: this.api.getAnomalies(patientId).pipe(catchError(() => of([] as Anomaly[]))),
           devices: this.api.getDevices(patientId).pipe(catchError(() => of([] as Device[]))),
@@ -142,7 +144,8 @@ export class VitalsDashboard {
   protected readonly hrHint = computed(() => `Seuil : ${this.fr(this.thresholds().minHeartRate)}–${this.fr(this.thresholds().maxHeartRate)} bpm`);
   protected readonly spo2Hint = computed(() => `Seuil : minimum ${this.fr(this.thresholds().minSpo2)} %`);
   protected readonly tempHint = computed(() => `Seuil : ${this.fr(this.thresholds().minTemperature)}–${this.fr(this.thresholds().maxTemperature)} °C`);
-  protected readonly moveHint = `Chute détectée à partir de ${FALL_G} g`;
+  /** g = unité d'accélération (1 g = pesanteur terrestre, 9,81 m/s²), pas des grammes */
+  protected readonly moveHint = `1 g = au repos · chute à partir de ${FALL_G} g`;
 
   /** Pourcentage des mesures de la dernière heure dont toutes les constantes sont dans les seuils */
   protected readonly withinRate = computed(() => {

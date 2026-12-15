@@ -59,9 +59,11 @@ export interface VitalThreshold {
   minTemperature: number;
   maxTemperature: number;
   updatedAt?: string;
+  /** false : seuils par défaut (la personne n'a pas de seuils personnalisés) */
+  custom?: boolean;
 }
 
-export type ThresholdRequest = Omit<VitalThreshold, 'patientId' | 'updatedAt'>;
+export type ThresholdRequest = Omit<VitalThreshold, 'patientId' | 'updatedAt' | 'custom'>;
 
 export interface SimulationStatus {
   deviceId: string;

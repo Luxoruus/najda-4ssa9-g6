@@ -2,6 +2,7 @@ import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import { Badge, BadgeTone } from './badge';
+import { NAJDA_VITAL_ICONS } from './najda-assets';
 
 export type VitalTone = 'hr' | 'spo2' | 'temp' | 'move';
 
@@ -16,7 +17,7 @@ export type VitalTone = 'hr' | 'spo2' | 'temp' | 'move';
     <article class="metric" [class]="tone()" [class.stale]="stale()"
              [class.abnormal]="!stale() && (statusTone() === 'critical' || statusTone() === 'high')">
       <div class="top">
-        <span class="icon"><mat-icon>{{ icon() }}</mat-icon></span>
+        <img class="icon" [src]="iconSrc()" alt="" aria-hidden="true" width="44" height="44">
         @if (stale()) {
           <app-badge tone="pending" icon="history">Valeur ancienne</app-badge>
         } @else {
@@ -54,12 +55,7 @@ export type VitalTone = 'hr' | 'spo2' | 'temp' | 'move';
     .move { --tone: var(--vital-move); --tone-bg: var(--vital-move-bg); }
     .abnormal { border-color: var(--sev-critical); box-shadow: 0 0 0 4px rgba(198, 40, 40, 0.08); }
     .top { display: flex; align-items: center; justify-content: space-between; }
-    .icon {
-      display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px;
-      border-radius: 14px; background: var(--tone); color: #fff;
-      box-shadow: 0 6px 14px color-mix(in srgb, var(--tone) 35%, transparent);
-    }
-    .icon mat-icon { font-size: 22px; width: 22px; height: 22px; font-variation-settings: 'FILL' 1; }
+    .icon { width: 44px; height: 44px; object-fit: contain; }
     .title { margin-top: 16px; font-size: 13px; font-weight: 500; color: var(--najda-muted); }
     .value { margin-top: 2px; font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -0.8px; }
     .abnormal .value { color: var(--sev-critical); }
@@ -70,7 +66,7 @@ export type VitalTone = 'hr' | 'spo2' | 'temp' | 'move';
     .spark .line { fill: none; stroke: var(--tone); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
     .spark .area { fill: color-mix(in srgb, var(--tone) 14%, transparent); stroke: none; }
     .stale .value { color: var(--najda-muted); }
-    .stale .icon { background: #c4cacd; box-shadow: none; }
+    .stale .icon { filter: grayscale(1); opacity: 0.6; box-shadow: none; }
     .stale .spark { filter: grayscale(1); opacity: 0.5; }
   `,
 })
@@ -87,6 +83,8 @@ export class MetricCard {
   readonly stale = input(false);
   /** Dernières valeurs (de la plus ancienne à la plus récente) pour la mini-courbe */
   readonly trend = input<(number | null)[]>([]);
+
+  protected readonly iconSrc = computed(() => NAJDA_VITAL_ICONS[this.tone()]);
 
   /** Tracé SVG de la mini-courbe (null s'il n'y a pas assez de points) */
   protected readonly spark = computed(() => {

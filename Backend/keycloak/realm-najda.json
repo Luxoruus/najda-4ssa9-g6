@@ -9,8 +9,7 @@
   "resetPasswordAllowed": false,
   "internationalizationEnabled": true,
   "supportedLocales": [
-    "fr",
-    "en"
+    "fr"
   ],
   "defaultLocale": "fr",
   "accessTokenLifespan": 900,
