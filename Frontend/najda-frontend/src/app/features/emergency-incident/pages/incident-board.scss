@@ -1,0 +1,177 @@
+.stats {
+  margin-bottom: 20px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+
+  mat-icon {
+    font-size: 32px;
+    width: 32px;
+    height: 32px;
+    color: var(--najda-muted);
+  }
+
+  .value {
+    display: block;
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+
+  .label {
+    color: var(--najda-muted);
+    font-size: 13px;
+  }
+
+  &.alarm mat-icon,
+  &.alarm .value {
+    color: var(--najda-danger);
+  }
+
+  &.warn mat-icon,
+  &.warn .value {
+    color: var(--najda-warning);
+  }
+}
+
+.form-card {
+  padding: 16px 16px 4px;
+  margin-bottom: 20px;
+
+  h2 {
+    font-size: 16px;
+    font-weight: 500;
+    margin: 0 0 12px;
+  }
+}
+
+.incident-form {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+
+  mat-form-field {
+    flex: 1 1 140px;
+  }
+
+  .reason {
+    flex: 3 1 320px;
+  }
+
+  button {
+    margin-top: 8px;
+  }
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 500;
+  margin: 24px 0 12px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.alerts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+}
+
+.alert-card {
+  padding: 16px;
+  border-left: 4px solid var(--najda-danger);
+}
+
+.alert-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.source-icon {
+  color: var(--najda-danger);
+  font-size: 30px;
+  width: 30px;
+  height: 30px;
+}
+
+.alert-title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+
+  span {
+    color: var(--najda-muted);
+    font-size: 13px;
+  }
+}
+
+.details {
+  margin: 12px 0 0;
+}
+
+.position {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 0;
+  color: var(--najda-muted);
+  font-size: 13px;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.countdown {
+  margin: 14px 0 12px;
+  font-size: 13px;
+
+  span {
+    display: block;
+    margin-bottom: 6px;
+  }
+}
+
+.alert-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.reason-cell,
+.since {
+  display: block;
+  font-size: 12px;
+  color: var(--najda-muted);
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eta {
+  color: var(--najda-muted);
+}
+
+.clickable {
+  cursor: pointer;
+
+  &:hover {
+    background: #faf5f5;
+  }
+}

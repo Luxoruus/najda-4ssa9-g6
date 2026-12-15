@@ -3,6 +3,13 @@ import { Routes } from '@angular/router';
 import { Shell } from './core/layout/shell';
 import { Placeholder } from './features/placeholder/placeholder';
 import { ADMIN_MONITORING_ROUTES, FAMILY_ROUTES } from './features/health-monitoring/health-monitoring.routes';
+import { OPERATOR_ROUTES } from './features/emergency-incident/emergency-incident.routes';
+import { FAMILY_NOTIFICATION_ROUTES, OPERATOR_NOTIFICATION_ROUTES } from './features/notifications/notifications.routes';
+import {
+  ADMIN_DISPATCH_ROUTES,
+  OPERATOR_DISPATCH_ROUTES,
+  PARAMEDIC_ROUTES,
+} from './features/ambulance-dispatch/ambulance-dispatch.routes';
 
 /**
  * Un espace par rôle (ELDER, FAMILY, OPERATOR, PARAMEDIC, HOSPITAL, ADMIN).
@@ -21,25 +28,9 @@ export const routes: Routes = [
     path: '',
     component: Shell,
     children: [
-      { path: 'famille', children: FAMILY_ROUTES },
-      {
-        path: 'operateur',
-        component: Placeholder,
-        title: 'Opérateur · Najda',
-        data: {
-          title: 'Incidents', subtitle: 'Supervision des incidents et coordination des secours.',
-          icon: 'support_agent', service: 'Emergency (Incident) Service',
-        },
-      },
-      {
-        path: 'ambulancier',
-        component: Placeholder,
-        title: 'Ambulancier · Najda',
-        data: {
-          title: 'Ma mission', subtitle: 'Mission en cours et itinéraire vers le patient.',
-          icon: 'ambulance', service: 'Ambulance & Dispatch Service',
-        },
-      },
+      { path: 'famille', children: [...FAMILY_ROUTES, ...FAMILY_NOTIFICATION_ROUTES] },
+      { path: 'operateur', children: [...OPERATOR_ROUTES, ...OPERATOR_DISPATCH_ROUTES, ...OPERATOR_NOTIFICATION_ROUTES] },
+      { path: 'ambulancier', children: PARAMEDIC_ROUTES },
       {
         path: 'hopital',
         component: Placeholder,
@@ -49,7 +40,7 @@ export const routes: Routes = [
           icon: 'local_hospital', service: 'Hospital Service',
         },
       },
-      { path: 'admin', children: ADMIN_MONITORING_ROUTES },
+      { path: 'admin', children: [...ADMIN_MONITORING_ROUTES, ...ADMIN_DISPATCH_ROUTES] },
       { path: '', pathMatch: 'full', redirectTo: 'famille/signes-vitaux' },
     ],
   },
