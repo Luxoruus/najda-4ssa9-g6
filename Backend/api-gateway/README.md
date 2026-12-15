@@ -38,6 +38,16 @@ Exemples :
 
 Si un service n'est pas lancé, la Gateway répond **503 Service Unavailable** pour ses routes.
 
-## Plus tard (chapitre Sécurité)
+## Sécurité (Keycloak)
 
-La Gateway vérifiera le jeton JWT de **Keycloak** avant de transmettre la requête (OAuth2 Resource Server).
+La Gateway est un **OAuth2 Resource Server** (`config/SecurityConfig.java`) :
+
+- toute requête `/api/**` doit porter `Authorization: Bearer <JWT>` délivré par Keycloak (realm `najda`) ;
+- la Gateway vérifie la signature (clés publiques de Keycloak) et l'expiration, sinon elle répond **401** ;
+- l'en-tête `Authorization` est transmis au microservice, qui peut contrôler les rôles ;
+- les requêtes CORS `OPTIONS`, `/actuator/health` et le WebSocket `/ws/**` restent ouverts.
+
+Le filtre CORS passe avant la sécurité (`@Order(HIGHEST_PRECEDENCE)` dans `CorsConfig`).
+
+Pour travailler sans Keycloak : `najda.security.enabled=false` dans `application.properties`.
+Démarrage de Keycloak, comptes de démonstration et jetons pour Postman : voir `Backend/keycloak/README.md`.

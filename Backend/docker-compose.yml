@@ -6,6 +6,9 @@
 #   Plateforme complete (infrastructure + Eureka + Gateway + microservices) :
 #       docker compose --profile apps up -d --build
 #
+#   Keycloak seul (connexion + roles), pour lancer le reste depuis IntelliJ :
+#       docker compose up -d keycloak
+#
 #   Arret :
 #       docker compose --profile apps down        (ajouter -v pour effacer les donnees)
 #
@@ -23,6 +26,12 @@ x-spring-common: &spring-common
   # quand la propriete n'existe pas deja dans application.properties.
   SPRING_APPLICATION_JSON: '{"eureka":{"client":{"serviceUrl":{"defaultZone":"http://eureka-server:8761/eureka"}}}}'
   JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+
+# Securite : la Gateway et les services verifient les jetons Keycloak.
+# Les cles publiques sont lues sur le reseau Docker (keycloak:8180), mais l'emetteur
+# attendu reste l'adresse vue par le navigateur (http://localhost:8180/realms/najda).
+x-keycloak-jwt: &keycloak-jwt
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8180/realms/najda/protocol/openid-connect/certs
 
 x-spring-build: &spring-build
   context: .
@@ -44,6 +53,30 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  keycloak:                # Authentification OpenID Connect : http://localhost:8180 (console : admin / admin)
+    image: quay.io/keycloak/keycloak:26.8
+    # start-dev : mode developpement (HTTP, base H2 interne) ; le realm najda est importe au premier demarrage
+    command: ["start-dev", "--import-realm", "--http-port=8180"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Les jetons portent toujours l'adresse du navigateur, meme quand un service appelle Keycloak via Docker
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8180"
+    volumes:
+      - ./keycloak/realm-najda.json:/opt/keycloak/data/import/realm-najda.json:ro
+      - keycloak-data:/opt/keycloak/data/h2
+    healthcheck:
+      # l'image ne contient pas curl : requete HTTP brute sur le port de gestion (9000)
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
 
   mongo-health:            # Health Monitoring Service
     image: mongo:7
@@ -159,11 +192,13 @@ services:
       args:
         SERVICE: api-gateway
     environment:
-      <<: *spring-common
+      <<: [*spring-common, *keycloak-jwt]
     ports:
       - "8080:8080"
     depends_on:
       eureka-server:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
 
   health-monitoring-service:
@@ -173,12 +208,14 @@ services:
       args:
         SERVICE: health-monitoring-service
     environment:
-      <<: *spring-common
+      <<: [*spring-common, *keycloak-jwt]
       SPRING_MONGODB_URI: mongodb://mongo-health:27017/najda_health_monitoring
     ports:
       - "8082:8082"
     depends_on:
       eureka-server:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
       mongo-health:
         condition: service_healthy
@@ -297,6 +334,7 @@ services:
   #       condition: service_healthy
 
 volumes:
+  keycloak-data:
   mongo-health-data:
   postgres-incident-data:
   mysql-hospital-data:

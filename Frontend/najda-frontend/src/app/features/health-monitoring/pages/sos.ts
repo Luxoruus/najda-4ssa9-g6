@@ -10,6 +10,7 @@ import { HealthMonitoringApi } from '../data/health-monitoring.api';
 import { Anomaly } from '../data/health-monitoring.models';
 import { PatientContextService } from '../../../core/services/patient-context.service';
 import { Logo } from '../../../shared/ui/logo';
+import { AuthService } from '../../../core/auth/auth.service';
 
 /**
  * Espace personne âgée : plein écran, un seul grand bouton SOS, texte large et contrasté.
@@ -25,7 +26,11 @@ import { Logo } from '../../../shared/ui/logo';
         <app-logo [size]="36" />
         <div class="who">
           <span>Patient #{{ patientId() }}</span>
-          <a routerLink="/famille/signes-vitaux" class="exit">Quitter</a>
+          @if (auth.isAdmin) {
+            <a routerLink="/admin/appareils" class="exit">Quitter</a>
+          } @else if (auth.enabled) {
+            <button class="exit" (click)="auth.logout()">Se déconnecter</button>
+          }
         </div>
       </header>
 
@@ -92,7 +97,10 @@ import { Logo } from '../../../shared/ui/logo';
     .screen.success { background: radial-gradient(circle at 50% 45%, #fff 0%, #f1faf4 70%); }
     header { display: flex; align-items: center; justify-content: space-between; padding: 24px 40px; }
     .who { display: flex; align-items: center; gap: 16px; font-size: 16px; color: var(--najda-muted); }
-    .exit { color: var(--najda-muted); font-size: 14px; }
+    .exit {
+      color: var(--najda-muted); font-size: 14px; text-decoration: underline; background: none; border: none;
+      cursor: pointer; font-family: inherit; padding: 0;
+    }
     main {
       flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
       padding: 0 24px 64px; text-align: center;
@@ -177,6 +185,7 @@ import { Logo } from '../../../shared/ui/logo';
 })
 export class Sos {
   private readonly api = inject(HealthMonitoringApi);
+  protected readonly auth = inject(AuthService);
   protected readonly patientId = inject(PatientContextService).patientId;
 
   protected readonly sending = signal(false);

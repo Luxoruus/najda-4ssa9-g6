@@ -1,10 +1,12 @@
 <div class="page">
   <app-page-header title="Alertes" subtitle="Consultez et suivez les événements détectés par Najda.">
-    <mat-button-toggle-group class="scope" [value]="scope()" (change)="scope.set($event.value)" hideSingleSelectionIndicator
-                             aria-label="Patients affichés">
-      <mat-button-toggle value="patient">Patient #{{ patientId() }}</mat-button-toggle>
-      <mat-button-toggle value="all">Tous les patients</mat-button-toggle>
-    </mat-button-toggle-group>
+    @if (!patientLocked) {
+      <mat-button-toggle-group class="scope" [value]="scope()" (change)="scope.set($event.value)" hideSingleSelectionIndicator
+                               aria-label="Patients affichés">
+        <mat-button-toggle value="patient">Patient #{{ patientId() }}</mat-button-toggle>
+        <mat-button-toggle value="all">Tous les patients</mat-button-toggle>
+      </mat-button-toggle-group>
+    }
   </app-page-header>
 
   <!-- Chiffres clés -->

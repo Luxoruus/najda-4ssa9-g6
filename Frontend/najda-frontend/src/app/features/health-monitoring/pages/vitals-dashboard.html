@@ -52,7 +52,9 @@
           <strong>Aucune montre active</strong>
           <span>Associez ou activez une montre pour ce patient.</span>
         </div>
-        <a mat-stroked-button routerLink="/admin/appareils">Gérer les appareils</a>
+        @if (isAdmin) {
+          <a mat-stroked-button routerLink="/admin/appareils">Gérer les appareils</a>
+        }
       }
     </section>
   }
@@ -76,12 +78,16 @@
       @if (device()) {
         <app-state-panel icon="watch_off" title="Aucune mesure pour ce patient"
                          message="Aucune donnée reçue de la montre au cours de la dernière heure. Vérifiez qu'elle est portée et active.">
-          <a mat-flat-button routerLink="/admin/appareils"><mat-icon>play_arrow</mat-icon> Démarrer le simulateur de montre</a>
+          @if (isAdmin) {
+            <a mat-flat-button routerLink="/admin/appareils"><mat-icon>play_arrow</mat-icon> Démarrer le simulateur de montre</a>
+          }
         </app-state-panel>
       } @else {
         <app-state-panel icon="watch_off" title="Aucune montre associée"
                          message="Ce patient n'a pas de montre active. Ajoutez ou activez un appareil pour commencer le suivi.">
-          <a mat-flat-button routerLink="/admin/appareils"><mat-icon>add</mat-icon> Gérer les appareils</a>
+          @if (isAdmin) {
+            <a mat-flat-button routerLink="/admin/appareils"><mat-icon>add</mat-icon> Gérer les appareils</a>
+          }
         </app-state-panel>
       }
     </section>
@@ -177,7 +183,9 @@
             <div><span>Seuils</span>
               <strong>{{ thresholds().custom ? 'Personnalisés' : 'Par défaut' }}</strong>
             </div>
-            <a routerLink="/admin/seuils" class="link">Voir les seuils <mat-icon>arrow_forward</mat-icon></a>
+            @if (isAdmin) {
+              <a routerLink="/admin/seuils" class="link">Voir les seuils <mat-icon>arrow_forward</mat-icon></a>
+            }
           </div>
         </div>
       </div>

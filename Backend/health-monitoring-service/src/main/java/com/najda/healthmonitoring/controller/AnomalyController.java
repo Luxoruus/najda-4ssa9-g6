@@ -2,7 +2,9 @@ package com.najda.healthmonitoring.controller;
 
 import com.najda.healthmonitoring.dto.SosRequest;
 import com.najda.healthmonitoring.entity.Anomaly;
+import com.najda.healthmonitoring.security.PatientAccess;
 import com.najda.healthmonitoring.service.AnomalyService;
+import com.najda.healthmonitoring.service.DeviceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,6 +25,8 @@ import java.util.List;
 public class AnomalyController {
 
     private final AnomalyService anomalyService;
+    private final DeviceService deviceService;
+    private final PatientAccess patientAccess;
 
     @GetMapping("/anomalies")
     public List<Anomaly> findAll(@RequestParam(required = false) Long patientId) {
@@ -38,6 +42,8 @@ public class AnomalyController {
     @PostMapping("/sos")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Anomaly triggerSos(@Valid @RequestBody SosRequest request) {
+        // une personne âgée ne peut déclencher un SOS qu'avec sa propre montre
+        patientAccess.check(deviceService.findById(request.deviceId()).getPatientId());
         return anomalyService.triggerSos(request.deviceId());
     }
 }

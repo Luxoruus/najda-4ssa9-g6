@@ -53,7 +53,10 @@ function frenchPaginator(): MatPaginatorIntl {
 export class Anomalies implements AfterViewInit {
   private readonly api = inject(HealthMonitoringApi);
   private readonly dialog = inject(MatDialog);
-  protected readonly patientId = inject(PatientContextService).patientId;
+  private readonly patientContext = inject(PatientContextService);
+  protected readonly patientId = this.patientContext.patientId;
+  /** famille : uniquement son patient (pas de choix « tous les patients ») */
+  protected readonly patientLocked = this.patientContext.locked;
 
   protected readonly anomalyLabels: Record<string, string> = ANOMALY_LABELS;
   protected readonly anomalyIcons: Record<string, string> = ANOMALY_ICONS;

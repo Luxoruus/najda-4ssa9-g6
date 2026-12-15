@@ -385,6 +385,25 @@ button.btn-danger.mat-mdc-unelevated-button:not(:disabled) {
   &.blue { background: var(--vital-hr-bg); color: var(--vital-hr); }
 }
 
+/* ---------- Menu du compte (barre du haut) ---------- */
+.user-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--najda-divider);
+  cursor: default;
+
+  strong {
+    font-size: 14px;
+  }
+
+  span {
+    font-size: 12px;
+    color: var(--najda-muted);
+  }
+}
+
 /* ---------- Tableaux ---------- */
 .table-wrap {
   overflow-x: auto;

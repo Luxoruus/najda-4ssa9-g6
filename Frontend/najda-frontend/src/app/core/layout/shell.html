@@ -13,19 +13,41 @@
   </nav>
 
   <div class="actions">
-    <div class="patient" matTooltip="Patient consulté (sera remplacé par le compte connecté)">
-      <span class="avatar-mini"><mat-icon>person</mat-icon></span>
-      <span class="patient-label">Patient #</span>
-      <input type="number" min="1" [value]="patientContext.patientId()"
-             (change)="onPatientInput($any($event.target).value)" aria-label="Numéro du patient">
-      <button class="step" (click)="changePatient(-1)" aria-label="Patient précédent"><mat-icon>chevron_left</mat-icon></button>
-      <button class="step" (click)="changePatient(1)" aria-label="Patient suivant"><mat-icon>chevron_right</mat-icon></button>
-    </div>
-    <a class="round" routerLink="/famille/alertes" matTooltip="Alertes de la dernière heure"
-       [matBadge]="recentAlerts() || null" matBadgeColor="warn" matBadgeSize="small">
-      <mat-icon>notifications</mat-icon>
-    </a>
-    <span class="round avatar" matTooltip="Connexion Keycloak à venir"><mat-icon>account_circle</mat-icon></span>
+    @if (patientContext.locked) {
+      <!-- famille / personne âgée : patient fixé par le compte Keycloak -->
+      <div class="patient locked" matTooltip="Patient associé à votre compte">
+        <span class="avatar-mini"><mat-icon>person</mat-icon></span>
+        <span class="patient-label">Patient #</span><strong>{{ patientContext.patientId() }}</strong>
+      </div>
+    } @else {
+      <div class="patient" matTooltip="Patient consulté">
+        <span class="avatar-mini"><mat-icon>person</mat-icon></span>
+        <span class="patient-label">Patient #</span>
+        <input type="number" min="1" [value]="patientContext.patientId()"
+               (change)="onPatientInput($any($event.target).value)" aria-label="Numéro du patient">
+        <button class="step" (click)="changePatient(-1)" aria-label="Patient précédent"><mat-icon>chevron_left</mat-icon></button>
+        <button class="step" (click)="changePatient(1)" aria-label="Patient suivant"><mat-icon>chevron_right</mat-icon></button>
+      </div>
+    }
+    @if (showAlertsBell) {
+      <a class="round" routerLink="/famille/alertes" matTooltip="Alertes de la dernière heure"
+         [matBadge]="recentAlerts() || null" matBadgeColor="warn" matBadgeSize="small">
+        <mat-icon>notifications</mat-icon>
+      </a>
+    }
+    <button class="round avatar" [matMenuTriggerFor]="userMenu" [matTooltip]="auth.displayName"
+            aria-label="Mon compte">
+      <span class="initials">{{ initials }}</span>
+    </button>
+    <mat-menu #userMenu="matMenu" xPosition="before">
+      <div class="user-card" (click)="$event.stopPropagation()">
+        <strong>{{ auth.displayName }}</strong>
+        <span>{{ auth.roleLabels }}</span>
+      </div>
+      @if (auth.enabled) {
+        <button mat-menu-item (click)="auth.logout()"><mat-icon>logout</mat-icon> Se déconnecter</button>
+      }
+    </mat-menu>
   </div>
 </header>
 

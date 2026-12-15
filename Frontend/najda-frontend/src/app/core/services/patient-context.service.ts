@@ -1,16 +1,22 @@
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
+
+import { AuthService } from '../auth/auth.service';
 
 /**
- * Patient actuellement consulté (choisi dans la barre du haut).
- * Provisoire : quand le service Patient et Keycloak seront prêts, la liste viendra
- * de GET /api/v1/patients et du compte connecté.
+ * Patient actuellement consulté.
+ * - Famille et personne âgée : fixé par le compte Keycloak (claim patient_id), impossible à changer.
+ * - Personnel et administrateur : choisi dans la barre du haut.
  */
 @Injectable({ providedIn: 'root' })
 export class PatientContextService {
-  readonly patientId = signal<number>(1);
+  private readonly ownPatient = inject(AuthService).restrictedPatient;
+
+  /** true si le compte est limité à un seul patient */
+  readonly locked = this.ownPatient !== null;
+  readonly patientId = signal<number>(this.ownPatient ?? 1);
 
   select(patientId: number): void {
-    if (Number.isInteger(patientId) && patientId > 0) {
+    if (!this.locked && Number.isInteger(patientId) && patientId > 0) {
       this.patientId.set(patientId);
     }
   }

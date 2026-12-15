@@ -14,6 +14,7 @@ import {
   Measurement, ThresholdRequest, timeAgo,
 } from '../data/health-monitoring.models';
 import { PatientContextService } from '../../../core/services/patient-context.service';
+import { AuthService } from '../../../core/auth/auth.service';
 import { LineChart } from '../../../shared/line-chart';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { MetricCard } from '../../../shared/ui/metric-card';
@@ -43,6 +44,8 @@ type HealthLevel = 'stable' | 'attention' | 'critical';
 export class VitalsDashboard {
   private readonly api = inject(HealthMonitoringApi);
   protected readonly patientId = inject(PatientContextService).patientId;
+  /** les liens vers l'espace administrateur ne sont proposés qu'à un administrateur */
+  protected readonly isAdmin = inject(AuthService).isAdmin;
   protected readonly anomalyLabels: Record<string, string> = ANOMALY_LABELS;
   protected readonly anomalyIcons: Record<string, string> = ANOMALY_ICONS;
   protected readonly measurementColumns = ['time', 'heartRate', 'spo2', 'temperature', 'acceleration', 'status'];
