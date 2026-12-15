@@ -1,0 +1,471 @@
+@use '@angular/material' as mat;
+
+// Polices intégrées au projet (fonctionne sans accès à Google Fonts)
+@use '@fontsource/roboto/400.css' as roboto-400;
+@use '@fontsource/roboto/500.css' as roboto-500;
+@use '@fontsource/roboto/700.css' as roboto-700;
+@use 'material-symbols/outlined.css';
+
+/* =====================================================================
+   NAJDA — DESIGN SYSTEM
+   Jetons (couleurs, typo, espacements, ombres, rayons) + classes communes.
+   Tous les écrans utilisent ces variables : ne pas coder de couleur en dur.
+   ===================================================================== */
+html {
+  color-scheme: light;
+  @include mat.theme((
+    color: (
+      primary: mat.$red-palette,
+      tertiary: mat.$orange-palette,
+      theme-type: light,
+    ),
+    typography: Roboto,
+    density: 0,
+  ));
+
+  // --- Couleurs de marque ---
+  --najda-bg: #fafaf9;
+  --najda-surface: #ffffff;
+  --najda-coral: #f4775b;
+  --najda-coral-deep: #e9634d;
+  --najda-coral-soft: #fff0ec;
+  --najda-text: #263238;
+  --najda-muted: #849097;
+  --najda-border: #f0efed;
+  --najda-divider: #f3f2f0;
+
+  // --- Identité des constantes vitales ---
+  --vital-hr: #5595e8;
+  --vital-hr-bg: #edf4fe;
+  --vital-spo2: #61b96a;
+  --vital-spo2-bg: #eff8f0;
+  --vital-temp: #f28a68;
+  --vital-temp-bg: #fff1eb;
+  --vital-move: #a18bd8;
+  --vital-move-bg: #f4f0fc;
+
+  // --- Gravité et statuts (toujours accompagnés d'un texte) ---
+  --sev-critical: #c62828;
+  --sev-critical-bg: #fdecec;
+  --sev-high: #e47738;
+  --sev-high-bg: #fdf0e7;
+  --sev-medium: #b8871a;
+  --sev-medium-bg: #fcf5e3;
+  --sev-low: #4e83c4;
+  --sev-low-bg: #ebf2fb;
+  --st-normal: #48a36b;
+  --st-normal-bg: #eaf6ee;
+  --st-transmitted: #4385c5;
+  --st-transmitted-bg: #eaf2fa;
+  --st-pending: #b8871a;
+  --st-pending-bg: #fcf5e3;
+
+  // --- Ombres, rayons, espacements ---
+  --shadow-sm: 0 2px 8px rgba(40, 40, 40, 0.04);
+  --shadow: 0 4px 18px rgba(40, 40, 40, 0.06);
+  --radius: 18px;
+  --radius-sm: 10px;
+  --gap-xs: 12px;
+  --gap-sm: 16px;
+  --gap-md: 24px;
+  --gap-lg: 32px;
+
+  // --- Accent corail appliqué aux composants Material ---
+  --mat-sys-primary: var(--najda-coral);
+  --mat-sys-on-primary: #ffffff;
+  --mat-sys-primary-container: var(--najda-coral-soft);
+  --mat-sys-on-primary-container: #7a2d1c;
+  --mat-sys-surface: #ffffff;
+  --mat-sys-on-surface: var(--najda-text);
+  --mat-sys-on-surface-variant: var(--najda-muted);
+  --mat-sys-outline: #dcdad6;
+  --mat-sys-outline-variant: var(--najda-border);
+
+  // Champs de saisie : coins arrondis, bordure douce, focus corail
+  --mat-form-field-outlined-container-shape: var(--radius-sm);
+  --mat-form-field-outlined-outline-color: #e4e2de;
+  --mat-form-field-outlined-hover-outline-color: #c9c6c1;
+  --mat-form-field-outlined-focus-outline-color: var(--najda-coral);
+  --mat-form-field-container-height: 48px;
+  --mat-form-field-container-vertical-padding: 12px;
+
+  // Boutons
+  --mat-button-filled-container-shape: 12px;
+  --mat-button-outlined-container-shape: 12px;
+  --mat-button-text-container-shape: 12px;
+  --mat-button-filled-container-height: 44px;
+  --mat-button-outlined-container-height: 44px;
+  --mat-button-filled-label-text-weight: 600;
+  --mat-button-outlined-label-text-weight: 600;
+  --mat-button-outlined-outline-color: #e4e2de;
+  --mat-button-outlined-label-text-color: var(--najda-text);
+
+  // Tableaux, dialogues, menus, snackbar
+  --mat-table-background-color: transparent;
+  --mat-table-row-item-outline-color: var(--najda-divider);
+  --mat-table-header-headline-color: var(--najda-muted);
+  --mat-table-header-headline-size: 12px;
+  --mat-table-header-headline-weight: 500;
+  --mat-table-row-item-label-text-size: 13px;
+  --mat-dialog-container-shape: var(--radius);
+  --mat-select-panel-background-color: #ffffff;
+  --mat-option-selected-state-label-text-color: var(--najda-coral-deep);
+  --mat-snack-bar-container-shape: 12px;
+  --mat-paginator-container-background-color: transparent;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  background: var(--najda-bg);
+  color: var(--najda-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Mise en page ---------- */
+.page {
+  padding: 24px 32px 48px;
+  max-width: 1376px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.grid {
+  display: grid;
+  gap: var(--gap-sm);
+}
+
+/* ---------- Cartes ---------- */
+.n-card {
+  background: var(--najda-surface);
+  border: 1px solid var(--najda-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.n-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.n-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.n-card-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--najda-muted);
+}
+
+.section-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 8px 0 12px;
+}
+
+.muted {
+  color: var(--najda-muted);
+}
+
+/* ---------- Pastilles d'icône ---------- */
+.icon-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--najda-coral-soft);
+  color: var(--najda-coral);
+
+  mat-icon, .mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  &.hr { background: var(--vital-hr-bg); color: var(--vital-hr); }
+  &.spo2 { background: var(--vital-spo2-bg); color: var(--vital-spo2); }
+  &.temp { background: var(--vital-temp-bg); color: var(--vital-temp); }
+  &.move { background: var(--vital-move-bg); color: var(--vital-move); }
+  &.critical { background: var(--sev-critical-bg); color: var(--sev-critical); }
+  &.high { background: var(--sev-high-bg); color: var(--sev-high); }
+  &.neutral { background: #f3f2f0; color: var(--najda-muted); }
+}
+
+/* ---------- Boutons ---------- */
+.mat-mdc-button-base {
+  letter-spacing: 0.1px;
+}
+
+button.btn-danger.mat-mdc-unelevated-button:not(:disabled) {
+  background: var(--sev-critical);
+  color: #fff;
+}
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Champs : libellé au-dessus ---------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  > label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--najda-text);
+  }
+
+  .mat-mdc-form-field {
+    width: 100%;
+  }
+}
+
+.mat-mdc-text-field-wrapper {
+  background: #fff;
+}
+
+/* ---------- Champs « doux » : fond clair, bordure invisible, liseré corail au focus ---------- */
+.soft {
+  --mat-form-field-outlined-outline-color: transparent;
+  --mat-form-field-outlined-hover-outline-color: #e8e5e0;
+  --mat-form-field-outlined-container-shape: 14px;
+  --mat-form-field-container-height: 48px;
+
+  .mat-mdc-text-field-wrapper {
+    background: #f6f5f3;
+    transition: background 0.15s;
+  }
+
+  &.mat-focused .mat-mdc-text-field-wrapper {
+    background: #fff;
+  }
+
+  mat-icon[matPrefix], .mat-icon[matprefix] {
+    color: var(--najda-muted);
+    margin: 0 2px 0 12px;
+  }
+}
+
+/* ---------- Boutons principaux ---------- */
+.btn-main, .btn-soft-danger, .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 24px;
+  border: none;
+  border-radius: 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.12s, box-shadow 0.15s, opacity 0.15s, background 0.15s;
+
+  .mat-icon {
+    font-size: 21px;
+    width: 21px;
+    height: 21px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+    box-shadow: none;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
+.btn-main {
+  background: linear-gradient(135deg, #f8896f 0%, var(--najda-coral) 50%, var(--najda-coral-deep) 100%);
+  color: #fff;
+  box-shadow: 0 10px 22px rgba(233, 99, 77, 0.3);
+
+  &:hover:not(:disabled) {
+    box-shadow: 0 12px 28px rgba(233, 99, 77, 0.38);
+  }
+}
+
+.btn-soft-danger {
+  background: var(--sev-critical-bg);
+  color: var(--sev-critical);
+}
+
+.btn-ghost {
+  background: #fff;
+  color: var(--najda-text);
+  border: 1px solid var(--najda-border);
+  box-shadow: var(--shadow-sm);
+
+  &:hover:not(:disabled) {
+    background: #faf9f7;
+  }
+}
+
+/* ---------- Chiffres clés (en-têtes de page) ---------- */
+.kpis {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kpi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px 8px 8px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid var(--najda-border);
+  box-shadow: var(--shadow-sm);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  strong {
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  > div > span {
+    font-size: 11px;
+    color: var(--najda-muted);
+  }
+}
+
+.kpi-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+
+  .mat-icon {
+    font-size: 19px;
+    width: 19px;
+    height: 19px;
+  }
+
+  &.coral { background: var(--najda-coral-soft); color: var(--najda-coral); }
+  &.green { background: var(--st-normal-bg); color: var(--st-normal); }
+  &.violet { background: var(--vital-move-bg); color: var(--vital-move); }
+  &.red { background: var(--sev-critical-bg); color: var(--sev-critical); }
+  &.amber { background: var(--st-pending-bg); color: var(--st-pending); }
+  &.blue { background: var(--vital-hr-bg); color: var(--vital-hr); }
+}
+
+/* ---------- Menu du compte (barre du haut) ---------- */
+.user-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--najda-divider);
+  cursor: default;
+
+  strong {
+    font-size: 14px;
+  }
+
+  span {
+    font-size: 12px;
+    color: var(--najda-muted);
+  }
+}
+
+/* ---------- Tableaux ---------- */
+.table-wrap {
+  overflow-x: auto;
+  margin: 0 -20px -20px;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.table-wrap .mat-mdc-table {
+  width: 100%;
+  min-width: 720px;
+}
+
+.mat-mdc-header-row {
+  background: #faf9f7;
+}
+
+.mat-mdc-header-cell {
+  text-transform: none;
+}
+
+.mat-mdc-row:hover {
+  background: #fcfbfa;
+}
+
+.mat-mdc-row.clickable {
+  cursor: pointer;
+}
+
+.mat-mdc-cell:first-of-type, .mat-mdc-header-cell:first-of-type {
+  padding-left: 20px !important;
+}
+
+.mat-mdc-cell:last-of-type, .mat-mdc-header-cell:last-of-type {
+  padding-right: 20px !important;
+}
+
+/* ---------- Squelettes de chargement ---------- */
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, #f3f2f0 0%, #faf9f7 50%, #f3f2f0 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* ---------- Panneau latéral (détail d'une alerte) ---------- */
+.side-panel .mat-mdc-dialog-surface {
+  border-radius: var(--radius) 0 0 var(--radius) !important;
+}
+
+/* ---------- Accessibilité ---------- */
+:focus-visible {
+  outline: 2px solid var(--najda-coral);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .page {
+    padding: 16px 16px 40px;
+  }
+}
