@@ -2,6 +2,7 @@ package com.najda.hospital_service.service;
 
 import com.najda.hospital_service.exception.ResourceNotFoundException;
 import com.najda.hospital_service.repository.BedAvailabilityRepository;
+import com.najda.hospital_service.repository.EmergencyArrivalRepository;
 import com.najda.hospital_service.repository.EquipmentRepository;
 import com.najda.hospital_service.repository.HospitalRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -35,20 +36,25 @@ class HospitalServiceTest {
     @Mock
     private EquipmentRepository equipmentRepository;
 
+    @Mock
+    private EmergencyArrivalRepository emergencyArrivalRepository;
+
     @InjectMocks
     private HospitalService hospitalService;
 
     @Test
-    @DisplayName("delete supprime les lits, puis les équipements, puis l'hôpital")
+    @DisplayName("delete supprime les lits, puis les équipements, puis les arrivées, puis l'hôpital")
     void delete_ordreDesSuppressions() {
         when(hospitalRepository.existsById(5L)).thenReturn(true);
 
         hospitalService.delete(5L);
 
         // Vérifie l'ordre exact des appels (sinon les clés étrangères bloqueraient la suppression)
-        InOrder ordre = inOrder(bedAvailabilityRepository, equipmentRepository, hospitalRepository);
+        InOrder ordre = inOrder(bedAvailabilityRepository, equipmentRepository,
+                emergencyArrivalRepository, hospitalRepository);
         ordre.verify(bedAvailabilityRepository).deleteByHospitalId(5L);
         ordre.verify(equipmentRepository).deleteByHospitalId(5L);
+        ordre.verify(emergencyArrivalRepository).deleteByHospitalId(5L);
         ordre.verify(hospitalRepository).deleteById(5L);
     }
 
@@ -62,6 +68,7 @@ class HospitalServiceTest {
                 .hasMessageContaining("99");
         verify(bedAvailabilityRepository, never()).deleteByHospitalId(anyLong());
         verify(equipmentRepository, never()).deleteByHospitalId(anyLong());
+        verify(emergencyArrivalRepository, never()).deleteByHospitalId(anyLong());
         verify(hospitalRepository, never()).deleteById(anyLong());
     }
 }

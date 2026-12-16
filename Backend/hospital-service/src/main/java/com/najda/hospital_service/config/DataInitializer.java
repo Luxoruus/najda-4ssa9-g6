@@ -1,11 +1,14 @@
 package com.najda.hospital_service.config;
 
+import com.najda.hospital_service.entity.ArrivalStatus;
 import com.najda.hospital_service.entity.BedAvailability;
+import com.najda.hospital_service.entity.EmergencyArrival;
 import com.najda.hospital_service.entity.Equipment;
 import com.najda.hospital_service.entity.EquipmentStatus;
 import com.najda.hospital_service.entity.Hospital;
 import com.najda.hospital_service.entity.Specialty;
 import com.najda.hospital_service.repository.BedAvailabilityRepository;
+import com.najda.hospital_service.repository.EmergencyArrivalRepository;
 import com.najda.hospital_service.repository.EquipmentRepository;
 import com.najda.hospital_service.repository.HospitalRepository;
 import com.najda.hospital_service.repository.SpecialtyRepository;
@@ -29,6 +32,7 @@ public class DataInitializer implements CommandLineRunner {
     private final SpecialtyRepository specialtyRepository;
     private final BedAvailabilityRepository bedAvailabilityRepository;
     private final EquipmentRepository equipmentRepository;
+    private final EmergencyArrivalRepository emergencyArrivalRepository;
 
     @Override
     public void run(String... args) {
@@ -37,6 +41,7 @@ public class DataInitializer implements CommandLineRunner {
         initSpecialties();
         initBeds();
         initEquipment();
+        initArrivals();
     }
 
     // Les 4 hôpitaux de départ, si la table "hospitals" est vide
@@ -103,6 +108,43 @@ public class DataInitializer implements CommandLineRunner {
                     hospitalId == 2 ? EquipmentStatus.OUT_OF_SERVICE : EquipmentStatus.AVAILABLE);
             addEquipment(hospitalId, "VENTILATOR", "Respirateur", EquipmentStatus.AVAILABLE);
         }
+    }
+
+    // Les arrivées d'urgence de test, si la table "emergency_arrivals" est vide
+    private void initArrivals() {
+        if (emergencyArrivalRepository.count() > 0) {
+            return;
+        }
+
+        // Hôpital 1 : chute détectée, ambulance identifiée, annoncée
+        addArrival(1L, 101L, 1L, "123 TUN 4567", "Chute détectée", 8,
+                ArrivalStatus.ANNOUNCED, null, null);
+        // Hôpital 1 : douleur thoracique, en route, avec constantes et suspicion clinique
+        addArrival(1L, 102L, 2L, null, "Douleur thoracique", 15,
+                ArrivalStatus.EN_ROUTE, "FC 128, SpO2 91 %", "Suspicion d'infarctus");
+        // Hôpital 3 : malaise, patient déjà arrivé
+        addArrival(3L, 103L, 3L, null, "Malaise", 5,
+                ArrivalStatus.ARRIVED, null, null);
+    }
+
+    // Crée une arrivée d'urgence. Si l'hôpital n'existe pas, l'arrivée est simplement ignorée.
+    // createdAt et updatedAt sont remplis automatiquement (@PrePersist de l'entité).
+    private void addArrival(Long hospitalId, Long incidentId, Long patientId, String plateNumber,
+                            String reason, Integer etaMinutes, ArrivalStatus status,
+                            String lastVitalSigns, String clinicalSuspicion) {
+        hospitalRepository.findById(hospitalId).ifPresent(hospital -> {
+            EmergencyArrival arrival = new EmergencyArrival();
+            arrival.setHospital(hospital);
+            arrival.setIncidentId(incidentId);
+            arrival.setPatientId(patientId);
+            arrival.setPlateNumber(plateNumber);
+            arrival.setReason(reason);
+            arrival.setEtaMinutes(etaMinutes);
+            arrival.setStatus(status);
+            arrival.setLastVitalSigns(lastVitalSigns);
+            arrival.setClinicalSuspicion(clinicalSuspicion);
+            emergencyArrivalRepository.save(arrival);
+        });
     }
 
     // Crée un équipement. Si l'hôpital n'existe pas, l'équipement est simplement ignoré.
