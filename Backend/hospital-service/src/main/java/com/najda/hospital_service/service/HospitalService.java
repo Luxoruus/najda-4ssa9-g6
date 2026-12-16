@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Logique métier du CRUD des hôpitaux.
@@ -75,16 +76,31 @@ public class HospitalService {
     }
 
     // Hôpital avec urgences le plus proche du point (lat, lng).
-    // Le paramètre specialty est ignoré pour l'instant (filtre ajouté à l'étape suivante).
+    // - sans spécialité (absente ou vide) : parmi tous les hôpitaux avec urgences ;
+    // - avec spécialité : parmi les hôpitaux avec urgences ET au moins un lit libre
+    //   pour cette spécialité (code insensible à la casse).
+    // 404 si aucun hôpital ne convient (y compris pour un code de spécialité inconnu).
     @Transactional(readOnly = true)
     public NearestHospitalResponse findNearest(Double lat, Double lng, String specialty) {
         validateCoordinates(lat, lng);
 
+        List<Hospital> candidates;
+        String notFoundMessage;
+        if (specialty == null || specialty.isBlank()) {
+            candidates = hospitalRepository.findByEmergencyServiceTrue();
+            notFoundMessage = "Aucun hôpital disposant d'un service d'urgences";
+        } else {
+            // Les codes sont stockés en majuscules : " trauma " est accepté comme "TRAUMA"
+            String code = specialty.trim().toUpperCase(Locale.ROOT);
+            candidates = hospitalRepository.findEmergencyHospitalsWithFreeBeds(code);
+            notFoundMessage = "Aucun hôpital avec urgences et lits libres pour la spécialité " + code;
+        }
+
         Hospital nearest = null;
         double minDistance = Double.MAX_VALUE;
 
-        // On parcourt les hôpitaux avec urgences et on garde celui à la plus petite distance
-        for (Hospital hospital : hospitalRepository.findByEmergencyServiceTrue()) {
+        // On parcourt les candidats et on garde celui à la plus petite distance (Haversine)
+        for (Hospital hospital : candidates) {
             double distance = DistanceCalculator.haversineKm(
                     lat, lng, hospital.getLatitude(), hospital.getLongitude());
             if (distance < minDistance) {
@@ -94,7 +110,7 @@ public class HospitalService {
         }
 
         if (nearest == null) {
-            throw new ResourceNotFoundException("Aucun hôpital disposant d'un service d'urgences");
+            throw new ResourceNotFoundException(notFoundMessage);
         }
         return NearestHospitalResponse.fromEntity(nearest, minDistance);
     }

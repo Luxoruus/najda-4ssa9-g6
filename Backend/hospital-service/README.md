@@ -103,7 +103,7 @@ Toute route qui accède à la base peut aussi renvoyer `503` si MySQL est injoig
 | Méthode | URL | Description | Codes |
 |---|---|---|---|
 | GET | `/api/hospitals` | Liste des hôpitaux | 200 |
-| GET | `/api/hospitals/nearest?lat=&lng=&specialty=` | Hôpital avec urgences le plus proche, avec la distance en km (`distanceKm`). `specialty` est facultatif | 200, 400, 404 |
+| GET | `/api/hospitals/nearest?lat=&lng=&specialty=` | Hôpital avec urgences le plus proche, avec la distance en km (`distanceKm`). Avec `specialty`, seulement parmi les hôpitaux ayant des lits libres dans cette spécialité | 200, 400, 404 |
 | GET | `/api/hospitals/{id}` | Détail d'un hôpital | 200, 400, 404 |
 | POST | `/api/hospitals` | Création d'un hôpital (en-tête `Location` renvoyé) | 201, 400 |
 | PUT | `/api/hospitals/{id}` | Modification complète d'un hôpital | 200, 400, 404 |
@@ -111,7 +111,17 @@ Toute route qui accède à la base peut aussi renvoyer `503` si MySQL est injoig
 
 Corps de POST et PUT : `name` (obligatoire), `address`, `phone`, `latitude` (obligatoire, entre -90 et 90), `longitude` (obligatoire, entre -180 et 180), `emergencyService`. Le champ `emergencyService` doit être présent dans le JSON ; s'il manque, la requête est refusée avec un 400.
 
-Pour `/nearest`, le code 400 correspond à `lat` ou `lng` manquant, non numérique ou hors limites, et le code 404 à l'absence d'hôpital avec urgences.
+Règle de `/nearest` :
+
+- sans `specialty` (absent ou vide) : l'hôpital le plus proche parmi ceux qui ont un service d'urgences ;
+- avec `specialty` : l'hôpital le plus proche parmi ceux qui ont un service d'urgences **et** au moins un lit libre (`availableBeds > 0`) pour cette spécialité. Le code est insensible à la casse (`trauma` équivaut à `TRAUMA`) ;
+- la distance est calculée par la formule de Haversine. Les équipements ne sont pas pris en compte.
+
+Codes de `/nearest` :
+
+- `200` : hôpital trouvé, avec sa distance en km (`distanceKm`) ;
+- `400` : `lat` ou `lng` manquant, non numérique ou hors limites ;
+- `404` : aucun hôpital ne convient. Cela couvre l'absence d'hôpital avec urgences, l'absence de lit libre pour la spécialité et un code de spécialité inconnu. Message par exemple : « Aucun hôpital avec urgences et lits libres pour la spécialité TRAUMA ».
 
 ### Lits
 
@@ -281,7 +291,6 @@ Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../..
 - **Consommation RabbitMQ** : validée avec un vrai RabbitMQ 4.4.2 en local, mais avec des messages publiés à la main. Elle n'a pas encore été testée avec les vrais services Dispatch et Live Tracking.
 - **Publication d'événements** (`hospital.events`) : non faite.
 - **`POST /api/hospitals/{id}/ehr`** (dossier médical) : non fait, en attente de décision de l'équipe.
-- **Filtre par spécialité dans `/nearest`** : non fait. Le paramètre `specialty` est accepté mais ignoré.
 - **ETA de `AmbulanceAssigned`** : l'ETA reçue dans cet événement est celle de l'ambulance vers le patient, pas vers l'hôpital. Ce point est à confirmer avec Dispatch.
 - **Signes vitaux et suspicion clinique** : `lastVitalSigns` et `clinicalSuspicion` restent vides, car aucun événement ne les fournit. Seules les données de test en contiennent.
 - **Dockerfile et docker-compose** : à venir.

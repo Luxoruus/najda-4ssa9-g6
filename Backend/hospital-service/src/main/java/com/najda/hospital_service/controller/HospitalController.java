@@ -51,13 +51,17 @@ public class HospitalController {
     @Operation(
             summary = "Hôpital avec urgences le plus proche",
             description = "Renvoie l'hôpital disposant d'un service d'urgences le plus proche du point "
-                    + "(lat, lng), avec la distance en km calculée par la formule de Haversine."
+                    + "(lat, lng), avec la distance en km calculée par la formule de Haversine. "
+                    + "Si specialty est fourni, seuls les hôpitaux avec urgences ET au moins un lit libre "
+                    + "pour cette spécialité sont pris en compte (code insensible à la casse)."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Hôpital le plus proche trouvé"),
             @ApiResponse(responseCode = "400", description = "lat ou lng manquant, non numérique ou hors limites",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "Aucun hôpital avec service d'urgences",
+            @ApiResponse(responseCode = "404",
+                    description = "Aucun hôpital avec service d'urgences (et lits libres pour la spécialité "
+                            + "demandée), ou code de spécialité inconnu",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     @GetMapping("/nearest")
@@ -66,7 +70,8 @@ public class HospitalController {
             @RequestParam Double lat,
             @Parameter(description = "Longitude du patient, entre -180 et 180", example = "10.1815", required = true)
             @RequestParam Double lng,
-            @Parameter(description = "Spécialité recherchée (facultatif, ignoré pour l'instant)")
+            @Parameter(description = "Code de spécialité (facultatif, minuscules acceptées) : ne garde que "
+                    + "les hôpitaux ayant au moins un lit libre dans cette spécialité", example = "TRAUMA")
             @RequestParam(required = false) String specialty) {
         return ResponseEntity.ok(hospitalService.findNearest(lat, lng, specialty));
     }
