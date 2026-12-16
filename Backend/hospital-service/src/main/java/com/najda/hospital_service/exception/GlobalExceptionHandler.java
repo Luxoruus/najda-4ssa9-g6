@@ -9,6 +9,7 @@ import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -41,12 +42,27 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "Corps de la requête JSON invalide ou absent", request, null);
     }
 
-    // 400 : id de l'URL non numérique (ex : /api/hospitals/abc)
+    // 400 : paramètre non numérique (ex : /api/hospitals/abc ou /nearest?lat=abc)
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
                                                             HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST,
                 "Valeur invalide pour le paramètre '" + ex.getName() + "'", request, null);
+    }
+
+    // 400 : paramètre obligatoire absent de l'URL (ex : /api/hospitals/nearest?lat=36.8 sans lng)
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex,
+                                                                HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST,
+                "Paramètre obligatoire manquant : '" + ex.getParameterName() + "'", request, null);
+    }
+
+    // 400 : paramètre présent mais invalide (ex : latitude hors de [-90, 90])
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException ex,
+                                                          HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request, null);
     }
 
     // 404 : ressource introuvable
