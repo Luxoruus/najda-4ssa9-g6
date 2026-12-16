@@ -1,25 +1,41 @@
 package com.najda.hospital_service.config;
 
+import com.najda.hospital_service.entity.BedAvailability;
 import com.najda.hospital_service.entity.Hospital;
+import com.najda.hospital_service.entity.Specialty;
+import com.najda.hospital_service.repository.BedAvailabilityRepository;
 import com.najda.hospital_service.repository.HospitalRepository;
+import com.najda.hospital_service.repository.SpecialtyRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Insère des hôpitaux de départ au démarrage de l'application,
- * uniquement si la table "hospitals" est vide (pas de doublons à chaque redémarrage).
+ * Insère les données de départ au démarrage de l'application.
+ * Chaque table n'est remplie que si elle est vide (pas de doublons à chaque redémarrage),
+ * et chaque table est traitée indépendamment des autres.
  */
 @Component
 @RequiredArgsConstructor
 public class DataInitializer implements CommandLineRunner {
 
     private final HospitalRepository hospitalRepository;
+    private final SpecialtyRepository specialtyRepository;
+    private final BedAvailabilityRepository bedAvailabilityRepository;
 
     @Override
     public void run(String... args) {
+        // L'ordre compte : les lits ont besoin des hôpitaux et des spécialités
+        initHospitals();
+        initSpecialties();
+        initBeds();
+    }
+
+    // Les 4 hôpitaux de départ, si la table "hospitals" est vide
+    private void initHospitals() {
         // Si la table contient déjà des données, on ne fait rien
         if (hospitalRepository.count() > 0) {
             return;
@@ -39,5 +55,42 @@ public class DataInitializer implements CommandLineRunner {
 
         // saveAll respecte l'ordre de la liste -> ids 1, 2, 3, 4 sur une table neuve
         hospitalRepository.saveAll(hospitals);
+    }
+
+    // Les spécialités de départ, si la table "specialties" est vide
+    private void initSpecialties() {
+        if (specialtyRepository.count() > 0) {
+            return;
+        }
+
+        specialtyRepository.saveAll(List.of(
+                new Specialty(null, "TRAUMA", "Traumatologie"),
+                new Specialty(null, "CARDIOLOGY", "Cardiologie")
+        ));
+    }
+
+    // Les lits de départ, si la table "bed_availabilities" est vide
+    private void initBeds() {
+        if (bedAvailabilityRepository.count() > 0) {
+            return;
+        }
+
+        // Format : id de l'hôpital, code de spécialité, lits au total, lits disponibles
+        addBeds(1L, "TRAUMA", 20, 8);
+        addBeds(1L, "CARDIOLOGY", 15, 5);
+        addBeds(2L, "CARDIOLOGY", 30, 12);
+        addBeds(2L, "TRAUMA", 10, 3);
+        addBeds(3L, "TRAUMA", 12, 4);
+        addBeds(3L, "CARDIOLOGY", 10, 2);
+        addBeds(4L, "TRAUMA", 40, 15);
+    }
+
+    // Crée une ligne de lits. Si l'hôpital ou la spécialité n'existe pas
+    // (ex : hôpital supprimé entre-temps), la ligne est simplement ignorée.
+    private void addBeds(Long hospitalId, String specialtyCode, int totalBeds, int availableBeds) {
+        hospitalRepository.findById(hospitalId).ifPresent(hospital ->
+                specialtyRepository.findByCode(specialtyCode).ifPresent(specialty ->
+                        bedAvailabilityRepository.save(new BedAvailability(
+                                null, hospital, specialty, totalBeds, availableBeds, LocalDateTime.now()))));
     }
 }
