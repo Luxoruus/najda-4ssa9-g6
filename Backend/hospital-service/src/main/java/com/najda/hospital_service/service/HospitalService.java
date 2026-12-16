@@ -7,6 +7,7 @@ import com.najda.hospital_service.entity.Hospital;
 import com.najda.hospital_service.exception.BadRequestException;
 import com.najda.hospital_service.exception.ResourceNotFoundException;
 import com.najda.hospital_service.repository.BedAvailabilityRepository;
+import com.najda.hospital_service.repository.EquipmentRepository;
 import com.najda.hospital_service.repository.HospitalRepository;
 import com.najda.hospital_service.util.DistanceCalculator;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ public class HospitalService {
 
     private final HospitalRepository hospitalRepository;
     private final BedAvailabilityRepository bedAvailabilityRepository;
+    private final EquipmentRepository equipmentRepository;
 
     // Liste de tous les hôpitaux
     @Transactional(readOnly = true)
@@ -62,8 +64,9 @@ public class HospitalService {
         if (!hospitalRepository.existsById(id)) {
             throw new ResourceNotFoundException("Hôpital introuvable avec l'id " + id);
         }
-        // On supprime d'abord ses lignes de lits, sinon la clé étrangère bloque la suppression
+        // On supprime d'abord ses lits et ses équipements, sinon les clés étrangères bloquent la suppression
         bedAvailabilityRepository.deleteByHospitalId(id);
+        equipmentRepository.deleteByHospitalId(id);
         hospitalRepository.deleteById(id);
     }
 

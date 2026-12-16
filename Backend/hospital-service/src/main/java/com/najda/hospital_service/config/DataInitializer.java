@@ -1,9 +1,12 @@
 package com.najda.hospital_service.config;
 
 import com.najda.hospital_service.entity.BedAvailability;
+import com.najda.hospital_service.entity.Equipment;
+import com.najda.hospital_service.entity.EquipmentStatus;
 import com.najda.hospital_service.entity.Hospital;
 import com.najda.hospital_service.entity.Specialty;
 import com.najda.hospital_service.repository.BedAvailabilityRepository;
+import com.najda.hospital_service.repository.EquipmentRepository;
 import com.najda.hospital_service.repository.HospitalRepository;
 import com.najda.hospital_service.repository.SpecialtyRepository;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,7 @@ public class DataInitializer implements CommandLineRunner {
     private final HospitalRepository hospitalRepository;
     private final SpecialtyRepository specialtyRepository;
     private final BedAvailabilityRepository bedAvailabilityRepository;
+    private final EquipmentRepository equipmentRepository;
 
     @Override
     public void run(String... args) {
@@ -32,6 +36,7 @@ public class DataInitializer implements CommandLineRunner {
         initHospitals();
         initSpecialties();
         initBeds();
+        initEquipment();
     }
 
     // Les 4 hôpitaux de départ, si la table "hospitals" est vide
@@ -83,6 +88,28 @@ public class DataInitializer implements CommandLineRunner {
         addBeds(3L, "TRAUMA", 12, 4);
         addBeds(3L, "CARDIOLOGY", 10, 2);
         addBeds(4L, "TRAUMA", 40, 15);
+    }
+
+    // Les équipements de départ, si la table "equipments" est vide :
+    // 3 équipements par hôpital (1 à 4), tous disponibles sauf le scanner de l'hôpital 2
+    private void initEquipment() {
+        if (equipmentRepository.count() > 0) {
+            return;
+        }
+
+        for (long hospitalId = 1; hospitalId <= 4; hospitalId++) {
+            addEquipment(hospitalId, "DEFIBRILLATOR", "Défibrillateur", EquipmentStatus.AVAILABLE);
+            addEquipment(hospitalId, "SCANNER", "Scanner",
+                    hospitalId == 2 ? EquipmentStatus.OUT_OF_SERVICE : EquipmentStatus.AVAILABLE);
+            addEquipment(hospitalId, "VENTILATOR", "Respirateur", EquipmentStatus.AVAILABLE);
+        }
+    }
+
+    // Crée un équipement. Si l'hôpital n'existe pas, l'équipement est simplement ignoré.
+    private void addEquipment(Long hospitalId, String type, String name, EquipmentStatus status) {
+        hospitalRepository.findById(hospitalId).ifPresent(hospital ->
+                equipmentRepository.save(new Equipment(
+                        null, hospital, type, name, status, LocalDateTime.now())));
     }
 
     // Crée une ligne de lits. Si l'hôpital ou la spécialité n'existe pas
