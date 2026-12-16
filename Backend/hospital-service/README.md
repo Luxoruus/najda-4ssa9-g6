@@ -2,6 +2,14 @@
 
 Microservice de gestion des hôpitaux du projet Najda.
 
+Responsable : Farah
+
+| Élément | Valeur |
+|---|---|
+| Port | `8084` |
+| Base de données | MySQL, base `hospital_db` |
+| Nom Eureka | `hospital-service` |
+
 ## Rôle
 
 Le service gère, pour chaque hôpital partenaire :
@@ -10,13 +18,7 @@ Le service gère, pour chaque hôpital partenaire :
 - la recherche de l'hôpital avec urgences le plus proche d'un point GPS (formule de Haversine) ;
 - la disponibilité des lits par spécialité ;
 - l'état des équipements médicaux ;
-- le tableau des arrivées d'urgence attendues.
-
-| Élément | Valeur |
-|---|---|
-| Port | `8084` |
-| Nom Eureka | `hospital-service` |
-| Base de données | MySQL, base `hospital_db` |
+- le tableau des arrivées d'urgence attendues, alimenté par les événements RabbitMQ des autres services.
 
 ## Stack
 
@@ -24,26 +26,56 @@ Le service gère, pour chaque hôpital partenaire :
 - Spring Boot 4.1.2 (Web MVC, Validation)
 - Spring Data JPA / Hibernate
 - MySQL (`mysql-connector-j`)
+- Spring AMQP (RabbitMQ), messages JSON lus avec Jackson 3
 - Spring Cloud Netflix Eureka Client
 - Spring Boot Actuator
 - springdoc-openapi 3.1.1 (Swagger UI)
 - Lombok
 
+## Pourquoi MySQL
+
+Les données du service sont relationnelles : un hôpital possède des lignes de lits par spécialité, des équipements et des arrivées d'urgence. Une base relationnelle permet d'exprimer ces liens par des clés étrangères et de garantir l'unicité, par exemple une seule ligne de lits par couple (hôpital, spécialité). Les mises à jour se font dans des transactions.
+
+## Modèle de données
+
+| Table | Rôle |
+|---|---|
+| `hospitals` | Hôpitaux : nom, adresse, téléphone, coordonnées GPS, service d'urgences |
+| `specialties` | Spécialités médicales (code unique, ex. `TRAUMA`, et libellé) |
+| `bed_availabilities` | Lits par hôpital et par spécialité (total, disponibles, date de mise à jour), une ligne par couple (hôpital, spécialité) |
+| `equipments` | Équipements d'un hôpital (type, libellé, état `AVAILABLE`, `IN_USE` ou `OUT_OF_SERVICE`) |
+| `emergency_arrivals` | Arrivées d'urgence attendues (incident, patient, ambulance, motif, ETA, statut, constantes), une ligne par couple (hôpital, incident) |
+| `processed_event` | Identifiants des événements RabbitMQ déjà traités (idempotence) |
+
+Dans `emergency_arrivals`, les champs `incidentId`, `patientId`, `dispatchId` et `ambulanceId` sont des valeurs simples, sans clé étrangère : ces données appartiennent à d'autres services.
+
 ## Lancer en local
 
-Prérequis : Java 17 et un serveur MySQL accessible.
+Prérequis :
 
-La connexion à la base peut être définie par variables d'environnement, qui remplacent les valeurs de `application.properties` :
+- Java 17 ;
+- un serveur MySQL accessible ;
+- en option, un serveur Eureka sur le port `8761` ;
+- en option, RabbitMQ sur le port `5672`, avec la console d'administration sur http://localhost:15672 (`guest` / `guest`).
+
+Les valeurs de `application.properties` peuvent être remplacées par des variables d'environnement :
 
 | Variable | Valeur par défaut |
 |---|---|
 | `SPRING_DATASOURCE_URL` | `jdbc:mysql://localhost:3307/hospital_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC` |
 | `SPRING_DATASOURCE_USERNAME` | `root` |
 | `SPRING_DATASOURCE_PASSWORD` | `root` |
+| `RABBITMQ_HOST` | `localhost` |
+| `RABBITMQ_PORT` | `5672` |
+| `RABBITMQ_USERNAME` | `guest` |
+| `RABBITMQ_PASSWORD` | `guest` |
+| `RABBITMQ_LISTENERS_ENABLED` | `true` (mettre `false` pour lancer sans RabbitMQ) |
 
 La base `hospital_db` est créée si elle n'existe pas, et les tables sont créées ou mises à jour au démarrage (`ddl-auto=update`).
 
-Le service tente de s'enregistrer auprès d'Eureka sur `http://localhost:8761/eureka`. S'il n'y a pas de serveur Eureka, il démarre quand même : seuls des messages d'erreur de connexion apparaissent dans les logs.
+Le service s'enregistre auprès d'Eureka sur `http://localhost:8761/eureka`. Sans serveur Eureka, il démarre quand même : seuls des messages d'erreur de connexion apparaissent dans les logs.
+
+Sans RabbitMQ, le service démarre aussi. Les files sont déclarées à la première connexion réussie, et l'état de RabbitMQ n'entre pas dans `/actuator/health`. Pour éviter les tentatives de connexion des écouteurs, mettre `RABBITMQ_LISTENERS_ENABLED=false`.
 
 ```bash
 ./mvnw spring-boot:run
@@ -51,11 +83,14 @@ Le service tente de s'enregistrer auprès d'Eureka sur `http://localhost:8761/eu
 
 Sous Windows : `mvnw.cmd spring-boot:run`.
 
+## Observabilité
+
 | Outil | URL |
 |---|---|
-| Swagger UI | http://localhost:8084/swagger-ui.html |
 | Santé (Actuator) | http://localhost:8084/actuator/health |
 | Infos (Actuator) | http://localhost:8084/actuator/info |
+| Swagger UI | http://localhost:8084/swagger-ui.html |
+| Tableau de bord Eureka | http://localhost:8761 (instance `HOSPITAL-SERVICE`) |
 
 ## Endpoints
 
@@ -115,7 +150,29 @@ Statuts possibles : `ANNOUNCED`, `EN_ROUTE`, `ARRIVED` et `CANCELLED`. Les minus
 - Tri : ETA croissante (arrivées sans ETA en dernier), puis date de création.
 - `400` : statut manquant ou inconnu, avec la liste des valeurs autorisées dans le message.
 - `404` : hôpital inconnu, ou arrivée absente de cet hôpital.
-- Aucune règle de transition entre états n'est imposée.
+- Le PATCH manuel n'impose aucune règle de transition entre états.
+
+## Événements consommés (RabbitMQ)
+
+Le service crée et met à jour les arrivées d'urgence à partir des événements publiés par les autres services. Les messages sont en JSON, et les champs inutiles au service sont ignorés.
+
+| Exchange | Queue | Routing key | Événement | Effet |
+|---|---|---|---|---|
+| `dispatch.events` | `hospital.dispatch.queue` | `dispatch.#` | `AmbulanceAssigned` | Crée l'arrivée en `ANNOUNCED`. En cas de réaffectation (arrivée déjà présente pour cet hôpital et cet incident), met à jour l'ambulance, la plaque, le patient et l'ETA sans changer le statut |
+| `dispatch.events` | `hospital.dispatch.queue` | `dispatch.#` | `PatientTransportStarted` | Passe l'arrivée en `EN_ROUTE`, en la créant si elle n'existe pas |
+| `dispatch.events` | `hospital.dispatch.queue` | `dispatch.#` | `PatientDelivered` | Passe l'arrivée en `ARRIVED`, ETA à 0 |
+| `dispatch.events` | `hospital.dispatch.queue` | `dispatch.#` | `DispatchCancelled` | Passe l'arrivée en `CANCELLED` |
+| `tracking.events` | `hospital.tracking.queue` | `tracking.eta.updated` | `EtaUpdated` | `etaMinutes` = arrondi supérieur de `etaSeconds / 60`, seulement si l'arrivée est `EN_ROUTE` |
+| `incident.events` | `hospital.incident.queue` | `incident.cancelled`, `incident.closed` | `IncidentCancelled`, `IncidentClosed` | Passe en `CANCELLED` les arrivées `ANNOUNCED` ou `EN_ROUTE` de l'incident, tous hôpitaux confondus |
+
+Règles de traitement :
+
+- **Idempotence** : l'`eventId` de chaque événement traité est enregistré dans la table `processed_event`, dans la même transaction que la mise à jour. Un événement déjà traité est ignoré.
+- **États finaux** : une arrivée `ARRIVED` ou `CANCELLED` ne change plus, même si un événement arrive en retard.
+- **Événements ignorés** (avec un avertissement dans les logs) : hôpital inconnu, identifiants manquants (`hospitalId`, `incidentId`, ou `patientId` lors d'une création). Les types d'événements non gérés (par exemple `AmbulanceOnSite`) sont aussi ignorés.
+- **Champs non fournis** : les champs absents d'un événement ne remplacent pas les valeurs déjà connues. Une arrivée créée par événement reçoit le motif « Non précisé ».
+- **`ambulanceId`** : il est enregistré seulement s'il est numérique ; la plaque est conservée dans tous les cas.
+- **Sens de `EN_ROUTE`** : côté Hospital, `EN_ROUTE` signifie que le patient est en route vers l'hôpital. Côté Dispatch, `EN_ROUTE` signifie que l'ambulance se rend vers le patient : ce n'est pas le même moment.
 
 ## Données de départ
 
@@ -155,10 +212,10 @@ Arrivées d'urgence de test :
 
 ### Tests unitaires
 
-Ces tests utilisent JUnit 5 et Mockito. Ils n'ont besoin ni de base de données ni de contexte Spring :
+Ces tests utilisent JUnit 5 et Mockito. Ils n'ont besoin ni de base de données, ni de RabbitMQ, ni de contexte Spring :
 
 ```bash
-./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest
+./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest
 ```
 
 Le test `HospitalServiceApplicationTests` démarre le contexte Spring complet et a besoin d'une base MySQL accessible : un simple `./mvnw test` échoue sans base.
@@ -177,23 +234,54 @@ Il faut l'exécuter avec le Collection Runner, dans l'ordre des dossiers, car ce
 
 Soit 40 requêtes et 75 assertions. Les requêtes qui modifient des données travaillent sur un hôpital créé puis supprimé pendant le test, ou remettent l'état initial à la fin de leur dossier. La collection suppose que les données de départ sont présentes.
 
+### Test avec RabbitMQ
+
+Avec RabbitMQ lancé et le service démarré (les files `hospital.*` sont alors déclarées), on peut publier un événement à la main :
+
+1. Ouvrir la console http://localhost:15672 et se connecter avec `guest` / `guest`.
+2. Onglet **Exchanges**, choisir `dispatch.events`.
+3. Dans **Publish message** :
+   - Routing key : `dispatch.ambulance.assigned`
+   - Properties : `content_type` = `application/json`
+   - Payload :
+
+     ```json
+     {"eventId":"test-1","eventType":"AmbulanceAssigned","incidentId":201,"patientId":5,"dispatchId":10,"ambulanceId":3,"plateNumber":"123 TUN 9999","hospitalId":1,"etaMinutes":7}
+     ```
+
+4. Cliquer sur **Publish message**.
+5. Vérifier le résultat avec `GET http://localhost:8084/api/hospitals/1/arrivals` : une arrivée pour l'incident 201 apparaît en `ANNOUNCED`, avec la plaque `123 TUN 9999` et une ETA de 7 minutes.
+
+Publier une seconde fois le même message (même `eventId`) ne crée pas de doublon. Pour rejouer le test, changer l'`eventId`, ou l'`incidentId` pour obtenir une nouvelle arrivée.
+
 ## Captures
 
-Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../../Documentation/Captures/hospital-service/) :
+Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../../Documentation/Captures/hospital-service/).
 
-1. [Refus 409 sur les lits](../../Documentation/Captures/hospital-service/02-postman-409.png)
-2. [Hôpital le plus proche](../../Documentation/Captures/hospital-service/03-nearest.png)
-3. [Santé Actuator](../../Documentation/Captures/hospital-service/04-actuator-health.png)
-4. [Swagger UI](../../Documentation/Captures/hospital-service/05-swagger-ui.png)
-5. [Tests unitaires](../../Documentation/Captures/hospital-service/06-tests-unitaires.png)
-6. [Exécution complète de la collection (75 assertions)](../../Documentation/Captures/hospital-service/07-postman-arrivees.png)
+![Refus 409 sur les lits](../../Documentation/Captures/hospital-service/02-postman-409.png)
+
+![Hôpital le plus proche](../../Documentation/Captures/hospital-service/03-nearest.png)
+
+![Santé Actuator](../../Documentation/Captures/hospital-service/04-actuator-health.png)
+
+![Swagger UI](../../Documentation/Captures/hospital-service/05-swagger-ui.png)
+
+![Tests unitaires](../../Documentation/Captures/hospital-service/06-tests-unitaires.png)
+
+![Exécution complète de la collection (75 assertions)](../../Documentation/Captures/hospital-service/07-postman-arrivees.png)
+
+![Hospital Service enregistré dans Eureka, statut UP](../../Documentation/Captures/hospital-service/08-eureka-dashboard.png)
+
+![Arrivée créée par un événement AmbulanceAssigned publié dans RabbitMQ](../../Documentation/Captures/hospital-service/09-rabbitmq-consommation.png)
+
+![Cycle complet : ANNOUNCED, EN_ROUTE, ETA mise à jour, ARRIVED](../../Documentation/Captures/hospital-service/10-rabbitmq-cycle-complet.png)
 
 ## Limites connues et travaux à venir
 
-- **RabbitMQ pas encore intégré.** Il reste à :
-  - consommer les événements des services Dispatch, Live Tracking et Incident ;
-  - publier `hospital.arrival.received` et `hospital.capacity.updated`.
-- **Pas d'API de création des arrivées.** Les arrivées ne sont alimentées que par les données de départ en attendant les événements RabbitMQ.
-- **`POST /api/hospitals/{id}/ehr` pas encore implémenté** (transfert du dossier médical).
-- **Filtre `specialty` de `/api/hospitals/nearest` ignoré pour l'instant.** Le paramètre est accepté, mais la recherche porte sur tous les hôpitaux avec urgences.
-- **Derniers signes vitaux et suspicion clinique.** `lastVitalSigns` et `clinicalSuspicion` restent vides tant qu'aucun événement ne les fournit. Seules les données de test en contiennent.
+- **Consommation RabbitMQ** : validée avec un vrai RabbitMQ 4.4.2 en local, mais avec des messages publiés à la main. Elle n'a pas encore été testée avec les vrais services Dispatch et Live Tracking.
+- **Publication d'événements** (`hospital.events`) : non faite.
+- **`POST /api/hospitals/{id}/ehr`** (dossier médical) : non fait, en attente de décision de l'équipe.
+- **Filtre par spécialité dans `/nearest`** : non fait. Le paramètre `specialty` est accepté mais ignoré.
+- **ETA de `AmbulanceAssigned`** : l'ETA reçue dans cet événement est celle de l'ambulance vers le patient, pas vers l'hôpital. Ce point est à confirmer avec Dispatch.
+- **Signes vitaux et suspicion clinique** : `lastVitalSigns` et `clinicalSuspicion` restent vides, car aucun événement ne les fournit. Seules les données de test en contiennent.
+- **Dockerfile et docker-compose** : à venir.
