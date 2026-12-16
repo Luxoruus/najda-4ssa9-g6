@@ -24,6 +24,12 @@ public interface EmergencyArrivalRepository extends JpaRepository<EmergencyArriv
     // Une arrivée, seulement si elle concerne bien cet hôpital
     Optional<EmergencyArrival> findByIdAndHospitalId(Long id, Long hospitalId);
 
+    // L'arrivée d'un incident dans un hôpital donné (au plus une, grâce à la contrainte d'unicité)
+    Optional<EmergencyArrival> findByHospitalIdAndIncidentId(Long hospitalId, Long incidentId);
+
+    // Toutes les arrivées liées à un incident, quel que soit l'hôpital
+    List<EmergencyArrival> findByIncidentId(Long incidentId);
+
     // Supprime toutes les arrivées d'un hôpital (utilisé avant de supprimer l'hôpital)
     void deleteByHospitalId(Long hospitalId);
 }
