@@ -3,6 +3,7 @@ package com.najda.hospital_service.service;
 import com.najda.hospital_service.entity.ArrivalStatus;
 import com.najda.hospital_service.entity.EmergencyArrival;
 import com.najda.hospital_service.entity.Hospital;
+import com.najda.hospital_service.event.ArrivalReceivedEvent;
 import com.najda.hospital_service.event.DispatchEvent;
 import com.najda.hospital_service.event.EtaUpdatedEvent;
 import com.najda.hospital_service.event.IncidentEvent;
@@ -49,6 +50,7 @@ public class ArrivalEventHandler {
     private final EmergencyArrivalRepository emergencyArrivalRepository;
     private final HospitalRepository hospitalRepository;
     private final ProcessedEventService processedEventService;
+    private final OutboxService outboxService;
 
     // ===================== Événements du dispatch =====================
 
@@ -235,6 +237,13 @@ public class ArrivalEventHandler {
         save(arrival);
         log.info("Arrivée créée : hôpital {}, incident {}, statut {}",
                 event.hospitalId(), event.incidentId(), status);
+
+        // Événement ArrivalReceived écrit dans l'outbox, dans la même transaction que la création.
+        // ambulanceId est repris tel qu'il est arrivé (texte), comme dans les événements du dispatch.
+        ArrivalReceivedEvent received = ArrivalReceivedEvent.of(event.hospitalId(), hospital.getName(),
+                arrival.getIncidentId(), arrival.getPatientId(), arrival.getDispatchId(),
+                event.ambulanceId(), arrival.getPlateNumber(), arrival.getEtaMinutes(), arrival.getStatus());
+        outboxService.enqueue(ArrivalReceivedEvent.ROUTING_KEY, received.eventId(), received);
     }
 
     // Recopie les informations du dispatch présentes dans l'événement (les valeurs nulles ne

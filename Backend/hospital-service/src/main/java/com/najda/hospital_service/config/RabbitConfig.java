@@ -25,6 +25,10 @@ public class RabbitConfig {
     public static final String TRACKING_EXCHANGE = "tracking.events";
     public static final String INCIDENT_EXCHANGE = "incident.events";
 
+    // Exchange (topic) sur lequel le service hôpital publie ses propres événements.
+    // Aucune file n'est déclarée : personne ne les consomme pour l'instant.
+    public static final String HOSPITAL_EXCHANGE = "hospital.events";
+
     // Files propres au service hôpital
     public static final String DISPATCH_QUEUE = "hospital.dispatch.queue";
     public static final String TRACKING_QUEUE = "hospital.tracking.queue";
@@ -45,6 +49,12 @@ public class RabbitConfig {
     @Bean
     public TopicExchange incidentExchange() {
         return new TopicExchange(INCIDENT_EXCHANGE, true, false);
+    }
+
+    // Exchange des événements publiés par le service hôpital (outbox)
+    @Bean
+    public TopicExchange hospitalExchange() {
+        return new TopicExchange(HOSPITAL_EXCHANGE, true, false);
     }
 
     // --- Files ---

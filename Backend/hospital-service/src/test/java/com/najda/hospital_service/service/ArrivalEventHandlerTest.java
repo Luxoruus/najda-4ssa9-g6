@@ -3,6 +3,7 @@ package com.najda.hospital_service.service;
 import com.najda.hospital_service.entity.ArrivalStatus;
 import com.najda.hospital_service.entity.EmergencyArrival;
 import com.najda.hospital_service.entity.Hospital;
+import com.najda.hospital_service.event.ArrivalReceivedEvent;
 import com.najda.hospital_service.event.DispatchEvent;
 import com.najda.hospital_service.event.EtaUpdatedEvent;
 import com.najda.hospital_service.event.IncidentEvent;
@@ -24,6 +25,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -45,6 +47,9 @@ class ArrivalEventHandlerTest {
 
     @Mock
     private ProcessedEventService processedEventService;
+
+    @Mock
+    private OutboxService outboxService;
 
     @InjectMocks
     private ArrivalEventHandler handler;
@@ -113,6 +118,24 @@ class ArrivalEventHandlerTest {
         assertThat(created.getStatus()).isEqualTo(ArrivalStatus.ANNOUNCED);
         assertThat(created.getReason()).isEqualTo("Non précisé");
         assertThat(created.getUpdatedAt()).isNotNull();
+
+        // Une ligne outbox hospital.arrival.received avec les bons champs
+        ArgumentCaptor<String> eventId = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
+        verify(outboxService).enqueue(eq("hospital.arrival.received"), eventId.capture(), payload.capture());
+        ArrivalReceivedEvent event = (ArrivalReceivedEvent) payload.getValue();
+        assertThat(event.eventId()).isEqualTo(eventId.getValue()).isNotBlank();
+        assertThat(event.eventType()).isEqualTo("ArrivalReceived");
+        assertThat(event.occurredAt()).isNotNull();
+        assertThat(event.hospitalId()).isEqualTo(1L);
+        assertThat(event.hospitalName()).isEqualTo("CHU Charles Nicolle");
+        assertThat(event.incidentId()).isEqualTo(101L);
+        assertThat(event.patientId()).isEqualTo(5L);
+        assertThat(event.dispatchId()).isEqualTo(900L);
+        assertThat(event.ambulanceId()).isEqualTo("7");
+        assertThat(event.plateNumber()).isEqualTo("123 TUN 4567");
+        assertThat(event.etaMinutes()).isEqualTo(12);
+        assertThat(event.status()).isEqualTo(ArrivalStatus.ANNOUNCED);
     }
 
     @Test
@@ -133,6 +156,8 @@ class ArrivalEventHandlerTest {
         assertThat(existante.getStatus()).isEqualTo(ArrivalStatus.EN_ROUTE);   // statut inchangé
         assertThat(existante.getReason()).isEqualTo("Chute détectée");          // motif conservé
         assertThat(existante.getUpdatedAt()).isAfter(oldDate);
+        // Simple mise à jour : aucun ArrivalReceived
+        verifyNoInteractions(outboxService);
     }
 
     @Test
@@ -171,6 +196,7 @@ class ArrivalEventHandlerTest {
         assertThat(existante.getStatus()).isEqualTo(ArrivalStatus.EN_ROUTE);
         assertThat(existante.getEtaMinutes()).isEqualTo(8);   // pas d'ETA dans l'événement : conservée
         assertThat(existante.getUpdatedAt()).isAfter(oldDate);
+        verifyNoInteractions(outboxService);
     }
 
     @Test
@@ -186,6 +212,11 @@ class ArrivalEventHandlerTest {
         verify(emergencyArrivalRepository).save(saved.capture());
         assertThat(saved.getValue().getStatus()).isEqualTo(ArrivalStatus.EN_ROUTE);
         assertThat(saved.getValue().getEtaMinutes()).isEqualTo(9);
+
+        // Création par PatientTransportStarted : ArrivalReceived avec le statut EN_ROUTE
+        ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
+        verify(outboxService).enqueue(eq("hospital.arrival.received"), any(), payload.capture());
+        assertThat(((ArrivalReceivedEvent) payload.getValue()).status()).isEqualTo(ArrivalStatus.EN_ROUTE);
     }
 
     @Test
@@ -200,6 +231,7 @@ class ArrivalEventHandlerTest {
         verify(emergencyArrivalRepository).save(existante);
         assertThat(existante.getStatus()).isEqualTo(ArrivalStatus.ARRIVED);
         assertThat(existante.getEtaMinutes()).isZero();
+        verifyNoInteractions(outboxService);
     }
 
     @Test
@@ -311,6 +343,7 @@ class ArrivalEventHandlerTest {
         verify(emergencyArrivalRepository).save(existante);
         assertThat(existante.getEtaMinutes()).isEqualTo(5);   // 241 s -> 5 min
         assertThat(existante.getUpdatedAt()).isAfter(oldDate);
+        verifyNoInteractions(outboxService);
     }
 
     @Test

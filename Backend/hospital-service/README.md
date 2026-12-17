@@ -46,6 +46,7 @@ Les données du service sont relationnelles : un hôpital possède des lignes de
 | `equipments` | Équipements d'un hôpital (type, libellé, état `AVAILABLE`, `IN_USE` ou `OUT_OF_SERVICE`) |
 | `emergency_arrivals` | Arrivées d'urgence attendues (incident, patient, ambulance, motif, ETA, statut, constantes), une ligne par couple (hôpital, incident) |
 | `processed_event` | Identifiants des événements RabbitMQ déjà traités (idempotence) |
+| `outbox_event` | Événements à publier sur `hospital.events` (pattern outbox) : clé de routage, payload JSON, statut `PENDING` ou `PUBLISHED`, nombre de tentatives |
 
 Dans `emergency_arrivals`, les champs `incidentId`, `patientId`, `dispatchId` et `ambulanceId` sont des valeurs simples, sans clé étrangère : ces données appartiennent à d'autres services.
 
@@ -70,12 +71,13 @@ Les valeurs de `application.properties` peuvent être remplacées par des variab
 | `RABBITMQ_USERNAME` | `guest` |
 | `RABBITMQ_PASSWORD` | `guest` |
 | `RABBITMQ_LISTENERS_ENABLED` | `true` (mettre `false` pour lancer sans RabbitMQ) |
+| `OUTBOX_ENABLED` | `true` (mettre `false` pour couper le relais de publication, par exemple sans RabbitMQ) |
 
 La base `hospital_db` est créée si elle n'existe pas, et les tables sont créées ou mises à jour au démarrage (`ddl-auto=update`).
 
 Le service s'enregistre auprès d'Eureka sur `http://localhost:8761/eureka`. Sans serveur Eureka, il démarre quand même : seuls des messages d'erreur de connexion apparaissent dans les logs.
 
-Sans RabbitMQ, le service démarre aussi. Les files sont déclarées à la première connexion réussie, et l'état de RabbitMQ n'entre pas dans `/actuator/health`. Pour éviter les tentatives de connexion des écouteurs, mettre `RABBITMQ_LISTENERS_ENABLED=false`.
+Sans RabbitMQ, le service démarre aussi. Les files sont déclarées à la première connexion réussie, et l'état de RabbitMQ n'entre pas dans `/actuator/health`. Pour éviter les tentatives de connexion des écouteurs, mettre `RABBITMQ_LISTENERS_ENABLED=false`. Pour éviter que le relais de l'outbox retente l'envoi toutes les 2 secondes, mettre `OUTBOX_ENABLED=false` : les événements restent alors en attente dans `outbox_event`.
 
 ```bash
 ./mvnw spring-boot:run
@@ -184,6 +186,44 @@ Règles de traitement :
 - **`ambulanceId`** : il est enregistré seulement s'il est numérique ; la plaque est conservée dans tous les cas.
 - **Sens de `EN_ROUTE`** : côté Hospital, `EN_ROUTE` signifie que le patient est en route vers l'hôpital. Côté Dispatch, `EN_ROUTE` signifie que l'ambulance se rend vers le patient : ce n'est pas le même moment.
 
+## Événements publiés (RabbitMQ)
+
+Le service publie ses propres événements sur l'exchange topic durable `hospital.events`. Les messages sont en JSON (`content_type` `application/json`), avec des champs en camelCase, comme les événements de Dispatch.
+
+| Exchange | Routing key | Événement | Déclencheur | Champs |
+|---|---|---|---|---|
+| `hospital.events` | `hospital.capacity.updated` | `CapacityUpdated` | Chaque mise à jour réussie des lits (`PATCH /api/hospitals/{id}/beds`), création de ligne comprise | `eventId`, `eventType`, `occurredAt`, `hospitalId`, `hospitalName`, `specialtyCode`, `totalBeds`, `availableBeds` |
+| `hospital.events` | `hospital.arrival.received` | `ArrivalReceived` | Création d'une arrivée par un événement RabbitMQ (`AmbulanceAssigned`, ou `PatientTransportStarted` quand il crée l'arrivée) | `eventId`, `eventType`, `occurredAt`, `hospitalId`, `hospitalName`, `incidentId`, `patientId`, `dispatchId`, `ambulanceId`, `plateNumber`, `etaMinutes`, `status` |
+
+`ArrivalReceived` n'est pas publié pour une simple mise à jour d'arrivée (réaffectation, ETA, changement de statut), ni pour les données de départ, ni pour le `PATCH` manuel du statut. `eventId` est un UUID, et `occurredAt` une date ISO 8601 en UTC.
+
+Aucune queue n'est déclarée sur `hospital.events` : aucun service ne consomme encore ces événements.
+
+### Outbox
+
+Les événements ne sont pas envoyés directement à RabbitMQ pendant la requête :
+
+1. L'événement est écrit dans la table `outbox_event`, en `PENDING`, dans la même transaction que la mise à jour des lits ou la création de l'arrivée. Si la transaction échoue, ni la mise à jour ni l'événement ne sont enregistrés.
+2. Toutes les 2 secondes, un relais lit les événements `PENDING` dans l'ordre de création, les publie sur `hospital.events`, puis les passe en `PUBLISHED` (`publishedAt` renseigné).
+3. Si RabbitMQ est injoignable, l'événement reste `PENDING` et son compteur `attempts` augmente. Un seul avertissement est écrit dans les logs par passage, et l'envoi est retenté au passage suivant. La requête REST n'échoue jamais à cause de RabbitMQ.
+
+La livraison est « au moins une fois » : si le service s'arrête entre l'envoi et le passage en `PUBLISHED`, l'événement est renvoyé. Les consommateurs doivent donc ignorer les doublons grâce à `eventId`.
+
+### Test manuel
+
+1. Dans la console RabbitMQ (http://localhost:15672), onglet **Queues and Streams**, créer une queue `test.hospital`.
+2. Dans la page de cette queue, section **Bindings**, la lier à l'exchange `hospital.events` avec la routing key `hospital.#`.
+3. Mettre à jour des lits :
+
+   ```bash
+   curl -X PATCH http://localhost:8084/api/hospitals/1/beds \
+     -H "Content-Type: application/json" \
+     -d '{"specialtyCode":"TRAUMA","availableBeds":7}'
+   ```
+
+4. Après 2 secondes au plus, dans la queue `test.hospital`, section **Get messages**, lire le message : routing key `hospital.capacity.updated`, payload `CapacityUpdated` avec `hospitalId` 1, `specialtyCode` `TRAUMA` et `availableBeds` 7.
+5. Remettre l'état initial avec `{"specialtyCode":"TRAUMA","availableBeds":8}`, puis supprimer la queue `test.hospital`.
+
 ## Données de départ
 
 Au démarrage, chaque table n'est remplie que si elle est vide.
@@ -225,7 +265,7 @@ Arrivées d'urgence de test :
 Ces tests utilisent JUnit 5 et Mockito. Ils n'ont besoin ni de base de données, ni de RabbitMQ, ni de contexte Spring :
 
 ```bash
-./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest
+./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest,OutboxServiceTest,OutboxRelayTest
 ```
 
 Le test `HospitalServiceApplicationTests` démarre le contexte Spring complet et a besoin d'une base MySQL accessible : un simple `./mvnw test` échoue sans base.
@@ -286,10 +326,11 @@ Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../..
 
 ![Cycle complet : ANNOUNCED, EN_ROUTE, ETA mise à jour, ARRIVED](../../Documentation/Captures/hospital-service/10-rabbitmq-cycle-complet.png)
 
+![Événement hospital.arrival.received publié sur hospital.events](../../Documentation/Captures/hospital-service/11-rabbitmq-publication.png)
+
 ## Limites connues et travaux à venir
 
 - **Consommation RabbitMQ** : validée avec un vrai RabbitMQ 4.4.2 en local, mais avec des messages publiés à la main. Elle n'a pas encore été testée avec les vrais services Dispatch et Live Tracking.
-- **Publication d'événements** (`hospital.events`) : non faite.
 - **`POST /api/hospitals/{id}/ehr`** (dossier médical) : non fait, en attente de décision de l'équipe.
 - **ETA de `AmbulanceAssigned`** : l'ETA reçue dans cet événement est celle de l'ambulance vers le patient, pas vers l'hôpital. Ce point est à confirmer avec Dispatch.
 - **Signes vitaux et suspicion clinique** : `lastVitalSigns` et `clinicalSuspicion` restent vides, car aucun événement ne les fournit. Seules les données de test en contiennent.

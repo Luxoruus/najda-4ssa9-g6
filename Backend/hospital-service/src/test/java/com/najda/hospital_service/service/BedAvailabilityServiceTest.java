@@ -5,6 +5,7 @@ import com.najda.hospital_service.dto.BedUpdateRequest;
 import com.najda.hospital_service.entity.BedAvailability;
 import com.najda.hospital_service.entity.Hospital;
 import com.najda.hospital_service.entity.Specialty;
+import com.najda.hospital_service.event.CapacityUpdatedEvent;
 import com.najda.hospital_service.exception.BadRequestException;
 import com.najda.hospital_service.exception.ConflictException;
 import com.najda.hospital_service.exception.ResourceNotFoundException;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -31,6 +33,9 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,6 +55,9 @@ class BedAvailabilityServiceTest {
 
     @Mock
     private SpecialtyRepository specialtyRepository;
+
+    @Mock
+    private OutboxService outboxService;
 
     @InjectMocks
     private BedAvailabilityService bedAvailabilityService;
@@ -130,6 +138,7 @@ class BedAvailabilityServiceTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("total");
         verify(bedAvailabilityRepository, never()).save(any());
+        verifyNoInteractions(outboxService);
     }
 
     @Test
@@ -145,8 +154,9 @@ class BedAvailabilityServiceTest {
                 .hasMessageContaining("25")
                 .hasMessageContaining("20");
         verify(bedAvailabilityRepository, never()).save(any());
-        // La ligne n'a pas été modifiée
+        // La ligne n'a pas été modifiée et aucun événement n'est écrit
         assertThat(existante.getAvailableBeds()).isEqualTo(8);
+        verifyNoInteractions(outboxService);
     }
 
     @Test
@@ -167,6 +177,20 @@ class BedAvailabilityServiceTest {
         assertThat(response.availableBeds()).isEqualTo(5);
         assertThat(response.updatedAt()).isAfter(ancienneDate);
         verify(bedAvailabilityRepository).save(existante);
+
+        // Une ligne outbox hospital.capacity.updated avec les bons champs
+        ArgumentCaptor<String> eventId = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
+        verify(outboxService).enqueue(eq("hospital.capacity.updated"), eventId.capture(), payload.capture());
+        CapacityUpdatedEvent event = (CapacityUpdatedEvent) payload.getValue();
+        assertThat(event.eventId()).isEqualTo(eventId.getValue()).isNotBlank();
+        assertThat(event.eventType()).isEqualTo("CapacityUpdated");
+        assertThat(event.occurredAt()).isNotNull();
+        assertThat(event.hospitalId()).isEqualTo(1L);
+        assertThat(event.hospitalName()).isEqualTo("CHU Charles Nicolle");
+        assertThat(event.specialtyCode()).isEqualTo("TRAUMA");
+        assertThat(event.totalBeds()).isEqualTo(20);
+        assertThat(event.availableBeds()).isEqualTo(5);
     }
 
     @Test
@@ -184,5 +208,12 @@ class BedAvailabilityServiceTest {
         assertThat(response.totalBeds()).isEqualTo(10);
         assertThat(response.availableBeds()).isEqualTo(3);
         assertThat(response.updatedAt()).isNotNull();
+
+        // La création d'une ligne publie aussi CapacityUpdated
+        ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
+        verify(outboxService).enqueue(eq("hospital.capacity.updated"), anyString(), payload.capture());
+        CapacityUpdatedEvent event = (CapacityUpdatedEvent) payload.getValue();
+        assertThat(event.totalBeds()).isEqualTo(10);
+        assertThat(event.availableBeds()).isEqualTo(3);
     }
 }

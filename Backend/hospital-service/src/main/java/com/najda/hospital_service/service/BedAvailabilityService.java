@@ -5,6 +5,7 @@ import com.najda.hospital_service.dto.BedUpdateRequest;
 import com.najda.hospital_service.entity.BedAvailability;
 import com.najda.hospital_service.entity.Hospital;
 import com.najda.hospital_service.entity.Specialty;
+import com.najda.hospital_service.event.CapacityUpdatedEvent;
 import com.najda.hospital_service.exception.BadRequestException;
 import com.najda.hospital_service.exception.ConflictException;
 import com.najda.hospital_service.exception.ResourceNotFoundException;
@@ -29,6 +30,7 @@ public class BedAvailabilityService {
     private final BedAvailabilityRepository bedAvailabilityRepository;
     private final HospitalRepository hospitalRepository;
     private final SpecialtyRepository specialtyRepository;
+    private final OutboxService outboxService;
 
     // Lits par spécialité d'un hôpital (404 si l'hôpital n'existe pas, liste vide s'il n'a aucun lit)
     @Transactional(readOnly = true)
@@ -83,7 +85,13 @@ public class BedAvailabilityService {
         bed.setTotalBeds(totalBeds);
         bed.setAvailableBeds(availableBeds);
         bed.setUpdatedAt(LocalDateTime.now());
+        BedAvailability saved = bedAvailabilityRepository.save(bed);
 
-        return BedAvailabilityResponse.fromEntity(bedAvailabilityRepository.save(bed));
+        // Événement CapacityUpdated écrit dans l'outbox, dans la même transaction que la mise à jour
+        CapacityUpdatedEvent event = CapacityUpdatedEvent.of(hospital.getId(), hospital.getName(),
+                specialty.getCode(), totalBeds, availableBeds);
+        outboxService.enqueue(CapacityUpdatedEvent.ROUTING_KEY, event.eventId(), event);
+
+        return BedAvailabilityResponse.fromEntity(saved);
     }
 }
