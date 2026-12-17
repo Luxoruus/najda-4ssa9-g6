@@ -79,7 +79,7 @@ public class EmergencyArrival {
     @Column(nullable = false)
     private ArrivalStatus status;
 
-    // Dernières constantes vitales connues (facultatif), ex : "FC 128, SpO2 91 %"
+    // Dernières constantes vitales connues (facultatif), ex : "Pouls 128, SpO2 89 %"
     private String lastVitalSigns;
 
     // Suspicion clinique (facultatif), ex : "Suspicion d'infarctus"

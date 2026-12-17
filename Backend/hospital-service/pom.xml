@@ -56,6 +56,11 @@
 			<groupId>org.springframework.cloud</groupId>
 			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
 		</dependency>
+		<!-- OpenFeign : appel REST vers Health Monitoring (version gérée par le BOM Spring Cloud) -->
+		<dependency>
+			<groupId>org.springframework.cloud</groupId>
+			<artifactId>spring-cloud-starter-openfeign</artifactId>
+		</dependency>
 		<!-- Swagger / OpenAPI : documentation interactive sur /swagger-ui.html -->
 		<dependency>
 			<groupId>org.springdoc</groupId>

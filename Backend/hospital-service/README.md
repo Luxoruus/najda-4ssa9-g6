@@ -18,7 +18,8 @@ Le service gère, pour chaque hôpital partenaire :
 - la recherche de l'hôpital avec urgences le plus proche d'un point GPS (formule de Haversine) ;
 - la disponibilité des lits par spécialité ;
 - l'état des équipements médicaux ;
-- le tableau des arrivées d'urgence attendues, alimenté par les événements RabbitMQ des autres services.
+- le tableau des arrivées d'urgence attendues, alimenté par les événements RabbitMQ des autres services ;
+- les derniers signes vitaux des patients attendus, lus auprès du service Health Monitoring.
 
 ## Stack
 
@@ -28,6 +29,7 @@ Le service gère, pour chaque hôpital partenaire :
 - MySQL (`mysql-connector-j`)
 - Spring AMQP (RabbitMQ), messages JSON lus avec Jackson 3
 - Spring Cloud Netflix Eureka Client
+- Spring Cloud OpenFeign (appel REST vers Health Monitoring)
 - Spring Boot Actuator
 - springdoc-openapi 3.1.1 (Swagger UI)
 - Lombok
@@ -72,6 +74,9 @@ Les valeurs de `application.properties` peuvent être remplacées par des variab
 | `RABBITMQ_PASSWORD` | `guest` |
 | `RABBITMQ_LISTENERS_ENABLED` | `true` (mettre `false` pour lancer sans RabbitMQ) |
 | `OUTBOX_ENABLED` | `true` (mettre `false` pour couper le relais de publication, par exemple sans RabbitMQ) |
+| `HEALTH_MONITORING_SERVICE` | `health-monitoring-service` (nom Eureka du service Health Monitoring) |
+| `HEALTH_MONITORING_URL` | vide (URL directe de Health Monitoring, pour les tests locaux sans Eureka) |
+| `VITALS_ENABLED` | `true` (mettre `false` pour couper la lecture des signes vitaux) |
 
 La base `hospital_db` est créée si elle n'existe pas, et les tables sont créées ou mises à jour au démarrage (`ddl-auto=update`).
 
@@ -224,6 +229,35 @@ La livraison est « au moins une fois » : si le service s'arrête entre l'envoi
 4. Après 2 secondes au plus, dans la queue `test.hospital`, section **Get messages**, lire le message : routing key `hospital.capacity.updated`, payload `CapacityUpdated` avec `hospitalId` 1, `specialtyCode` `TRAUMA` et `availableBeds` 7.
 5. Remettre l'état initial avec `{"specialtyCode":"TRAUMA","availableBeds":8}`, puis supprimer la queue `test.hospital`.
 
+## Signes vitaux (appel Feign vers Health Monitoring)
+
+Une tâche planifiée lit la dernière mesure de chaque patient attendu, avec un client OpenFeign :
+
+```
+GET /api/v1/measurements/latest?patientId={patientId}
+```
+
+- **Arrivées concernées** : `ANNOUNCED` et `EN_ROUTE`, tous hôpitaux confondus. Les arrivées `ARRIVED` et `CANCELLED` ne sont pas interrogées.
+- **Fréquence** : 30 secondes entre la fin d'un passage et le début du suivant (`hospital.vitals.fixed-delay-ms`, en millisecondes, 30000 par défaut).
+- **Résultat** : si la mesure contient un pouls (`heartRate`) et une SpO2 (`spo2`), `lastVitalSigns` est mis à jour au format `Pouls 128, SpO2 89 %`. `clinicalSuspicion` n'est jamais modifié.
+- **Écriture ciblée** : seuls `lastVitalSigns` et `updatedAt` sont écrits, et seulement si l'arrivée est toujours `ANNOUNCED` ou `EN_ROUTE`. Un changement de statut reçu pendant l'appel n'est donc pas écrasé.
+
+Variables d'environnement :
+
+| Variable | Valeur par défaut | Rôle |
+|---|---|---|
+| `HEALTH_MONITORING_SERVICE` | `health-monitoring-service` | Nom du service dans Eureka |
+| `HEALTH_MONITORING_URL` | vide | URL directe, par exemple `http://localhost:8085`. Si elle est renseignée, Eureka n'est pas utilisé pour cet appel |
+| `VITALS_ENABLED` | `true` | `false` désactive la tâche |
+
+Comportement en cas d'erreur : l'ancienne valeur de `lastVitalSigns` est conservée, les autres arrivées sont traitées normalement, et un nouvel essai a lieu au passage suivant.
+
+| Cas | Log |
+|---|---|
+| `404` : aucune mesure pour ce patient | Niveau `DEBUG` seulement, car c'est un cas normal |
+| Service arrêté ou absent d'Eureka, timeout (connexion 1 s, lecture 2 s), réponse illisible | Un avertissement court par arrivée |
+| Mesure sans pouls ou sans SpO2 | Aucun |
+
 ## Données de départ
 
 Au démarrage, chaque table n'est remplie que si elle est vide.
@@ -265,7 +299,7 @@ Arrivées d'urgence de test :
 Ces tests utilisent JUnit 5 et Mockito. Ils n'ont besoin ni de base de données, ni de RabbitMQ, ni de contexte Spring :
 
 ```bash
-./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest,OutboxServiceTest,OutboxRelayTest
+./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest,OutboxServiceTest,OutboxRelayTest,VitalSignsPollerTest
 ```
 
 Le test `HospitalServiceApplicationTests` démarre le contexte Spring complet et a besoin d'une base MySQL accessible : un simple `./mvnw test` échoue sans base.
@@ -333,5 +367,5 @@ Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../..
 - **Consommation RabbitMQ** : validée avec un vrai RabbitMQ 4.4.2 en local, mais avec des messages publiés à la main. Elle n'a pas encore été testée avec les vrais services Dispatch et Live Tracking.
 - **`POST /api/hospitals/{id}/ehr`** (dossier médical) : non fait, en attente de décision de l'équipe.
 - **ETA de `AmbulanceAssigned`** : l'ETA reçue dans cet événement est celle de l'ambulance vers le patient, pas vers l'hôpital. Ce point est à confirmer avec Dispatch.
-- **Signes vitaux et suspicion clinique** : `lastVitalSigns` et `clinicalSuspicion` restent vides, car aucun événement ne les fournit. Seules les données de test en contiennent.
+- **Suspicion clinique** : `clinicalSuspicion` reste vide, car aucun événement ne la fournit. Seules les données de test en contiennent.
 - **Dockerfile et docker-compose** : à venir.
