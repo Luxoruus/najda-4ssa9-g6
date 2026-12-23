@@ -103,6 +103,16 @@ Sous Windows : `mvnw.cmd spring-boot:run`.
 | Swagger UI | http://localhost:8084/swagger-ui.html |
 | Tableau de bord Eureka | http://localhost:8761 (instance `HOSPITAL-SERVICE`) |
 
+## Accès via l'API Gateway
+
+Le service est enregistré dans Eureka sous le nom `hospital-service`. Le Gateway (route `/api/hospitals/**` vers `lb://hospital-service`) le retrouve par ce nom, sans connaître son port. Le test a été fait en local avec Eureka et le Gateway de l'équipe. La sécurité du Gateway était désactivée pour ce test (`najda.security.enabled=false`), sans jeton Keycloak.
+
+![Eureka : API-GATEWAY et HOSPITAL-SERVICE enregistrés (UP)](../../Documentation/Captures/hospital-service/13-eureka-gateway-hospital.png)
+
+![GET /api/hospitals via le Gateway (port 8080)](../../Documentation/Captures/hospital-service/14-gateway-hospitals.png)
+
+![GET /api/hospitals/nearest?lat=36.746&lng=10.228&specialty=TRAUMA via le Gateway](../../Documentation/Captures/hospital-service/15-gateway-nearest.png)
+
 ## Endpoints
 
 Toutes les routes commencent par `/api/hospitals`. Les erreurs sont renvoyées dans un format JSON commun : `timestamp`, `status`, `error`, `message`, `path`, `errors`. Le champ `errors` donne le détail par champ pour les erreurs de validation.
@@ -386,6 +396,7 @@ Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../..
 - **Consommation RabbitMQ** : validée avec un vrai RabbitMQ 4.4.2 en local, mais avec des messages publiés à la main. Elle n'a pas encore été testée avec les vrais services Dispatch et Live Tracking.
 - Le 403 de POST /ehr n'est pas appliqué : en attente de la sécurité (Keycloak)
 - L'appelant de POST /ehr n'est pas défini dans le dossier
+- La sécurité (Keycloak, rôle HOSPITAL) n'est pas encore appliquée dans ce service ; le test via le Gateway a été fait avec la sécurité désactivée.
 - **ETA de `AmbulanceAssigned`** : l'ETA reçue dans cet événement est celle de l'ambulance vers le patient, pas vers l'hôpital. Ce point est à confirmer avec Dispatch.
 - **Suspicion clinique** : `clinicalSuspicion` reste vide, car aucun événement ne la fournit. Seules les données de test en contiennent.
 - **Dockerfile et docker-compose** : à venir.
