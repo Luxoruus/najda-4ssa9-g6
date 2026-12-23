@@ -58,7 +58,10 @@ export const NAVIGATION: NavSpace[] = [
     icon: 'local_hospital',
     role: 'HOSPITAL',
     basePath: '/hopital',
-    links: [{ label: 'Arrivées', path: '/hopital', icon: 'local_hospital' }],
+    links: [
+      { label: 'Arrivées', path: '/hopital/arrivees', icon: 'local_hospital' },
+      { label: 'Lits', path: '/hopital/lits', icon: 'bed' },
+    ],
   },
   {
     label: 'Admin',

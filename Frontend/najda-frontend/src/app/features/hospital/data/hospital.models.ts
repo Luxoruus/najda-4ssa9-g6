@@ -54,3 +54,31 @@ export const NEXT_ARRIVAL_ACTION: Record<ArrivalStatus, NextArrivalAction | null
 /** Arrivée encore attendue par l'hôpital (ni arrivée, ni annulée) */
 export const isPendingArrival = (status: ArrivalStatus): boolean =>
   status === 'ANNOUNCED' || status === 'EN_ROUTE';
+
+/** Lits d'un hôpital pour une spécialité */
+export interface BedAvailability {
+  id: number;
+  hospitalId: number;
+  specialtyCode: string;
+  specialtyName: string;
+  totalBeds: number;
+  availableBeds: number;
+  updatedAt: string;
+}
+
+export interface BedUpdateRequest {
+  specialtyCode: string;
+  availableBeds: number;
+  /** Facultatif : absent, le service garde le total actuel */
+  totalBeds?: number;
+}
+
+export type OccupancyLevel = 'low' | 'medium' | 'high';
+
+/** Taux d'occupation en % (100 si la spécialité n'a aucun lit : rien n'est disponible) */
+export const occupancyRate = (bed: BedAvailability): number =>
+  bed.totalBeds > 0 ? Math.round(((bed.totalBeds - bed.availableBeds) / bed.totalBeds) * 100) : 100;
+
+/** Vert sous 70 %, orange de 70 à 89 %, rouge à partir de 90 % */
+export const occupancyLevel = (rate: number): OccupancyLevel =>
+  rate >= 90 ? 'high' : rate >= 70 ? 'medium' : 'low';

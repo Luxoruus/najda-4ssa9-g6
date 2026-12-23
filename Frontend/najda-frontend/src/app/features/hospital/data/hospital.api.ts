@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-import { ArrivalStatus, EmergencyArrival, Hospital } from './hospital.models';
+import { ArrivalStatus, BedAvailability, BedUpdateRequest, EmergencyArrival, Hospital } from './hospital.models';
 
 /** Client REST pour Hospital Service (URL relatives : le proxy envoie /api vers l'API Gateway) */
 @Injectable({ providedIn: 'root' })
@@ -21,5 +21,14 @@ export class HospitalApi {
 
   updateArrivalStatus(hospitalId: number, arrivalId: number, status: ArrivalStatus): Observable<EmergencyArrival> {
     return this.http.patch<EmergencyArrival>(`${this.base}/${hospitalId}/arrivals/${arrivalId}/status`, { status });
+  }
+
+  /** Lits de l'hôpital, une ligne par spécialité */
+  listBeds(hospitalId: number): Observable<BedAvailability[]> {
+    return this.http.get<BedAvailability[]>(`${this.base}/${hospitalId}/beds`);
+  }
+
+  updateBeds(hospitalId: number, request: BedUpdateRequest): Observable<BedAvailability> {
+    return this.http.patch<BedAvailability>(`${this.base}/${hospitalId}/beds`, request);
   }
 }
