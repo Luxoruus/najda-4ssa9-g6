@@ -19,6 +19,7 @@ Le service gère, pour chaque hôpital partenaire :
 - la disponibilité des lits par spécialité ;
 - l'état des équipements médicaux ;
 - le tableau des arrivées d'urgence attendues, alimenté par les événements RabbitMQ des autres services ;
+- la réception des transmissions de dossiers médicaux avant l'arrivée du patient ;
 - les derniers signes vitaux des patients attendus, lus auprès du service Health Monitoring.
 
 ## Stack
@@ -47,10 +48,13 @@ Les données du service sont relationnelles : un hôpital possède des lignes de
 | `bed_availabilities` | Lits par hôpital et par spécialité (total, disponibles, date de mise à jour), une ligne par couple (hôpital, spécialité) |
 | `equipments` | Équipements d'un hôpital (type, libellé, état `AVAILABLE`, `IN_USE` ou `OUT_OF_SERVICE`) |
 | `emergency_arrivals` | Arrivées d'urgence attendues (incident, patient, ambulance, motif, ETA, statut, constantes), une ligne par couple (hôpital, incident) |
+| `medical_record_transfers` | Transmissions de dossiers médicaux reçues (patient, incident, hôpital, référence du dossier, date de réception, statut `RECEIVED`), une ligne par appel |
 | `processed_event` | Identifiants des événements RabbitMQ déjà traités (idempotence) |
 | `outbox_event` | Événements à publier sur `hospital.events` (pattern outbox) : clé de routage, payload JSON, statut `PENDING` ou `PUBLISHED`, nombre de tentatives |
 
 Dans `emergency_arrivals`, les champs `incidentId`, `patientId`, `dispatchId` et `ambulanceId` sont des valeurs simples, sans clé étrangère : ces données appartiennent à d'autres services.
+
+Dans `medical_record_transfers`, `patientId`, `incidentId` et `hospitalId` sont aussi des valeurs simples, sans clé étrangère. Les transmissions sont conservées si l'hôpital est supprimé. Seule la référence du dossier est enregistrée, pas son contenu.
 
 ## Lancer en local
 
@@ -169,6 +173,18 @@ Statuts possibles : `ANNOUNCED`, `EN_ROUTE`, `ARRIVED` et `CANCELLED`. Les minus
 - `404` : hôpital inconnu, ou arrivée absente de cet hôpital.
 - Le PATCH manuel n'impose aucune règle de transition entre états.
 
+### Dossiers médicaux
+
+| Méthode | URL | Description | Codes |
+|---|---|---|---|
+| POST | `/api/hospitals/{id}/ehr` | Réception d'une transmission de dossier médical avant l'arrivée du patient | 201, 400, 404 |
+
+Corps du POST : `patientId` (obligatoire), `incidentId` (obligatoire), `recordReference` (obligatoire, non vide, 255 caractères au plus : une référence au dossier, pas son contenu).
+
+- `201` : transmission enregistrée, avec `id`, `patientId`, `incidentId`, `hospitalId`, `recordReference`, `receivedAt` et `status` (`RECEIVED`). Chaque appel crée une nouvelle ligne.
+- `400` : champ manquant ou invalide.
+- `404` : hôpital inconnu.
+
 ## Événements consommés (RabbitMQ)
 
 Le service crée et met à jour les arrivées d'urgence à partir des événements publiés par les autres services. Les messages sont en JSON, et les champs inutiles au service sont ignorés.
@@ -199,8 +215,9 @@ Le service publie ses propres événements sur l'exchange topic durable `hospita
 |---|---|---|---|---|
 | `hospital.events` | `hospital.capacity.updated` | `CapacityUpdated` | Chaque mise à jour réussie des lits (`PATCH /api/hospitals/{id}/beds`), création de ligne comprise | `eventId`, `eventType`, `occurredAt`, `hospitalId`, `hospitalName`, `specialtyCode`, `totalBeds`, `availableBeds` |
 | `hospital.events` | `hospital.arrival.received` | `ArrivalReceived` | Création d'une arrivée par un événement RabbitMQ (`AmbulanceAssigned`, ou `PatientTransportStarted` quand il crée l'arrivée) | `eventId`, `eventType`, `occurredAt`, `hospitalId`, `hospitalName`, `incidentId`, `patientId`, `dispatchId`, `ambulanceId`, `plateNumber`, `etaMinutes`, `status` |
+| `hospital.events` | `hospital.ehr.received` | `EhrReceived` | Chaque transmission de dossier médical enregistrée (`POST /api/hospitals/{id}/ehr`) | `eventId`, `eventType`, `occurredAt`, `hospitalId`, `hospitalName`, `patientId`, `incidentId`, `recordReference`, `receivedAt`, `status` |
 
-`ArrivalReceived` n'est pas publié pour une simple mise à jour d'arrivée (réaffectation, ETA, changement de statut), ni pour les données de départ, ni pour le `PATCH` manuel du statut. `eventId` est un UUID, et `occurredAt` une date ISO 8601 en UTC.
+`ArrivalReceived` n'est pas publié pour une simple mise à jour d'arrivée (réaffectation, ETA, changement de statut), ni pour les données de départ, ni pour le `PATCH` manuel du statut. `eventId` est un UUID, et `occurredAt` une date ISO 8601 en UTC, comme `receivedAt` dans `EhrReceived`.
 
 Aucune queue n'est déclarée sur `hospital.events` : aucun service ne consomme encore ces événements.
 
@@ -208,7 +225,7 @@ Aucune queue n'est déclarée sur `hospital.events` : aucun service ne consomme 
 
 Les événements ne sont pas envoyés directement à RabbitMQ pendant la requête :
 
-1. L'événement est écrit dans la table `outbox_event`, en `PENDING`, dans la même transaction que la mise à jour des lits ou la création de l'arrivée. Si la transaction échoue, ni la mise à jour ni l'événement ne sont enregistrés.
+1. L'événement est écrit dans la table `outbox_event`, en `PENDING`, dans la même transaction que la mise à jour des lits, la création de l'arrivée ou l'enregistrement de la transmission. Si la transaction échoue, ni la modification ni l'événement ne sont enregistrés.
 2. Toutes les 2 secondes, un relais lit les événements `PENDING` dans l'ordre de création, les publie sur `hospital.events`, puis les passe en `PUBLISHED` (`publishedAt` renseigné).
 3. Si RabbitMQ est injoignable, l'événement reste `PENDING` et son compteur `attempts` augmente. Un seul avertissement est écrit dans les logs par passage, et l'envoi est retenté au passage suivant. La requête REST n'échoue jamais à cause de RabbitMQ.
 
@@ -299,7 +316,7 @@ Arrivées d'urgence de test :
 Ces tests utilisent JUnit 5 et Mockito. Ils n'ont besoin ni de base de données, ni de RabbitMQ, ni de contexte Spring :
 
 ```bash
-./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest,OutboxServiceTest,OutboxRelayTest,VitalSignsPollerTest
+./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest,OutboxServiceTest,OutboxRelayTest,VitalSignsPollerTest,MedicalRecordTransferServiceTest
 ```
 
 Le test `HospitalServiceApplicationTests` démarre le contexte Spring complet et a besoin d'une base MySQL accessible : un simple `./mvnw test` échoue sans base.
@@ -362,10 +379,13 @@ Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../..
 
 ![Événement hospital.arrival.received publié sur hospital.events](../../Documentation/Captures/hospital-service/11-rabbitmq-publication.png)
 
+![Message hospital.ehr.received publié sur hospital.events après un POST /ehr](../../Documentation/Captures/hospital-service/12-rabbitmq-ehr.png)
+
 ## Limites connues et travaux à venir
 
 - **Consommation RabbitMQ** : validée avec un vrai RabbitMQ 4.4.2 en local, mais avec des messages publiés à la main. Elle n'a pas encore été testée avec les vrais services Dispatch et Live Tracking.
-- **`POST /api/hospitals/{id}/ehr`** (dossier médical) : non fait, en attente de décision de l'équipe.
+- Le 403 de POST /ehr n'est pas appliqué : en attente de la sécurité (Keycloak)
+- L'appelant de POST /ehr n'est pas défini dans le dossier
 - **ETA de `AmbulanceAssigned`** : l'ETA reçue dans cet événement est celle de l'ambulance vers le patient, pas vers l'hôpital. Ce point est à confirmer avec Dispatch.
 - **Suspicion clinique** : `clinicalSuspicion` reste vide, car aucun événement ne la fournit. Seules les données de test en contiennent.
 - **Dockerfile et docker-compose** : à venir.
