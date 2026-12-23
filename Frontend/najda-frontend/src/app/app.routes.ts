@@ -2,7 +2,6 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { Shell } from './core/layout/shell';
-import { Placeholder } from './features/placeholder/placeholder';
 import { AuthService } from './core/auth/auth.service';
 import { roleGuard } from './core/auth/role.guard';
 import { NoAccess } from './core/auth/no-access';
@@ -14,6 +13,7 @@ import {
   OPERATOR_DISPATCH_ROUTES,
   PARAMEDIC_ROUTES,
 } from './features/ambulance-dispatch/ambulance-dispatch.routes';
+import { HOSPITAL_ROUTES } from './features/hospital/hospital.routes';
 
 /**
  * Un espace par rôle (ELDER, FAMILY, OPERATOR, PARAMEDIC, HOSPITAL, ADMIN).
@@ -48,15 +48,8 @@ export const routes: Routes = [
         children: PARAMEDIC_ROUTES,
       },
       {
-        path: 'hopital',
-        canActivate: [roleGuard],
-        component: Placeholder,
-        title: 'Hôpital · Najda',
-        data: {
-          roles: ['HOSPITAL', 'ADMIN'],
-          title: 'Arrivées', subtitle: 'Patients en route vers l\'établissement.',
-          icon: 'local_hospital', service: 'Hospital Service', art: 'shield',
-        },
+        path: 'hopital', canActivate: [roleGuard], data: { roles: ['HOSPITAL', 'ADMIN'] },
+        children: HOSPITAL_ROUTES,
       },
       {
         path: 'admin', canActivate: [roleGuard], data: { roles: ['ADMIN'] },

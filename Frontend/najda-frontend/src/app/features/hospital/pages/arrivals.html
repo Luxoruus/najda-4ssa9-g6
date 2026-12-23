@@ -1,0 +1,118 @@
+<div class="page">
+  <app-page-header title="Arrivées" subtitle="Patients en route vers l'établissement.">
+    <div class="field hospital-field">
+      <label id="hospital-label">Hôpital</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select [value]="hospitalId()" (selectionChange)="selectHospital($event.value)"
+                    [disabled]="hospitals().length === 0" placeholder="Choisir un hôpital"
+                    aria-labelledby="hospital-label">
+          @for (h of hospitals(); track h.id) {
+            <mat-option [value]="h.id">{{ h.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </app-page-header>
+
+  <!-- Chiffres clés -->
+  @if (!loading() && !error() && !noHospital()) {
+    <div class="kpis kpi-row">
+      <div class="kpi"><span class="kpi-icon amber"><mat-icon>notifications_active</mat-icon></span>
+        <div><strong>{{ kpis().announced }}</strong><span>Annoncés</span></div></div>
+      <div class="kpi"><span class="kpi-icon blue"><mat-icon>ambulance</mat-icon></span>
+        <div><strong>{{ kpis().enRoute }}</strong><span>En route</span></div></div>
+      <div class="kpi"><span class="kpi-icon green"><mat-icon>where_to_vote</mat-icon></span>
+        <div><strong>{{ kpis().arrived }}</strong><span>Arrivés</span></div></div>
+    </div>
+  }
+
+  <section class="n-card table-card">
+    @if (error(); as message) {
+      <app-state-panel kind="error" title="Arrivées indisponibles" [message]="message" (retry)="retry()" />
+    } @else if (noHospital()) {
+      <app-state-panel title="Aucun hôpital enregistré"
+                       message="Les arrivées s'afficheront dès qu'un hôpital sera ajouté." />
+    } @else if (loading()) {
+      <div role="status" aria-label="Chargement des arrivées">
+        @for (i of [1, 2, 3, 4, 5]; track i) {
+          <div class="skeleton sk-row"></div>
+        }
+      </div>
+    } @else if (arrivals().length === 0) {
+      <app-state-panel title="Aucune arrivée"
+                       message="Aucun patient n'est annoncé dans cet hôpital pour le moment." />
+    } @else {
+      <div class="table-wrap">
+        <table mat-table [dataSource]="arrivals()" [trackBy]="trackById">
+          <ng-container matColumnDef="patient">
+            <th mat-header-cell *matHeaderCellDef>Patient</th>
+            <td mat-cell *matCellDef="let a"><strong>#{{ a.patientId }}</strong></td>
+          </ng-container>
+
+          <ng-container matColumnDef="incident">
+            <th mat-header-cell *matHeaderCellDef>Incident</th>
+            <td mat-cell *matCellDef="let a">
+              <div>#{{ a.incidentId }}</div>
+              <span class="sub">{{ a.reason }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="ambulance">
+            <th mat-header-cell *matHeaderCellDef>Ambulance</th>
+            <td mat-cell *matCellDef="let a" class="nowrap">{{ a.plateNumber || '—' }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="eta">
+            <th mat-header-cell *matHeaderCellDef>ETA</th>
+            <td mat-cell *matCellDef="let a" class="nowrap">
+              <!-- l'ETA n'a plus de sens une fois le patient arrivé ou l'arrivée annulée -->
+              @if (isPending(a) && a.etaMinutes !== null) {
+                <strong>{{ a.etaMinutes }} min</strong>
+              } @else { — }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Statut</th>
+            <td mat-cell *matCellDef="let a"><app-arrival-status [status]="a.status" /></td>
+          </ng-container>
+
+          <ng-container matColumnDef="vitals">
+            <th mat-header-cell *matHeaderCellDef>Derniers signes vitaux</th>
+            <td mat-cell *matCellDef="let a">
+              @if (a.lastVitalSigns) { {{ a.lastVitalSigns }} } @else { <span class="muted">Non disponibles</span> }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="suspicion">
+            <th mat-header-cell *matHeaderCellDef>Suspicion clinique</th>
+            <td mat-cell *matCellDef="let a">
+              @if (a.clinicalSuspicion) { {{ a.clinicalSuspicion }} } @else { <span class="muted">Non précisée</span> }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef>Actions</th>
+            <td mat-cell *matCellDef="let a">
+              <div class="row-actions">
+                @if (nextAction(a); as next) {
+                  <button mat-stroked-button [disabled]="updating().has(a.id)" (click)="changeStatus(a, next.status)">
+                    <mat-icon>{{ next.icon }}</mat-icon> {{ next.label }}
+                  </button>
+                }
+                @if (isPending(a)) {
+                  <button mat-button class="cancel-btn" [disabled]="updating().has(a.id)" (click)="cancel(a)">
+                    Annuler
+                  </button>
+                }
+              </div>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        </table>
+      </div>
+    }
+  </section>
+</div>
