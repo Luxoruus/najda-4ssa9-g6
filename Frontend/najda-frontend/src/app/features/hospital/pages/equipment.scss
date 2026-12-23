@@ -1,0 +1,22 @@
+.hospital-field {
+  width: 300px;
+  max-width: 100%;
+}
+
+.kpi-row {
+  margin-bottom: var(--gap-sm);
+}
+
+.equipment-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+
+.sk-card {
+  height: 150px;
+  border-radius: var(--radius);
+}
+
+.change-label {
+  margin: 0 0 8px;
+  font-size: 12px;
+}

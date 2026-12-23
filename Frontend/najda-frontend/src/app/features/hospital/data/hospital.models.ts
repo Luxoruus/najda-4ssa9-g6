@@ -82,3 +82,21 @@ export const occupancyRate = (bed: BedAvailability): number =>
 /** Vert sous 70 %, orange de 70 à 89 %, rouge à partir de 90 % */
 export const occupancyLevel = (rate: number): OccupancyLevel =>
   rate >= 90 ? 'high' : rate >= 70 ? 'medium' : 'low';
+
+export type EquipmentStatus = 'AVAILABLE' | 'IN_USE' | 'OUT_OF_SERVICE';
+
+export interface Equipment {
+  id: number;
+  hospitalId: number;
+  /** Code en majuscules, ex. DEFIBRILLATOR, SCANNER, VENTILATOR */
+  type: string;
+  name: string | null;
+  status: EquipmentStatus;
+  updatedAt: string;
+}
+
+export const EQUIPMENT_STATUS_LABELS: Record<EquipmentStatus, string> = {
+  AVAILABLE: 'Disponible',
+  IN_USE: 'En utilisation',
+  OUT_OF_SERVICE: 'Hors service',
+};

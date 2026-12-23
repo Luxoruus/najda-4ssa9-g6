@@ -8,5 +8,10 @@ export const HOSPITAL_ROUTES: Routes = [
     loadComponent: () => import('./pages/arrivals').then((m) => m.Arrivals),
   },
   { path: 'lits', title: 'Lits · Najda', loadComponent: () => import('./pages/beds').then((m) => m.Beds) },
+  {
+    path: 'equipements',
+    title: 'Équipements · Najda',
+    loadComponent: () => import('./pages/equipment').then((m) => m.EquipmentPage),
+  },
   { path: '', pathMatch: 'full', redirectTo: 'arrivees' },
 ];

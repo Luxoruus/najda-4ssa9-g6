@@ -61,6 +61,7 @@ export const NAVIGATION: NavSpace[] = [
     links: [
       { label: 'Arrivées', path: '/hopital/arrivees', icon: 'local_hospital' },
       { label: 'Lits', path: '/hopital/lits', icon: 'bed' },
+      { label: 'Équipements', path: '/hopital/equipements', icon: 'medical_services' },
     ],
   },
   {
