@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Point d'entrée REST de la réception des dossiers médicaux avant l'arrivée du patient.
  * Les erreurs (400, 404, 503) sont gérées par le GlobalExceptionHandler.
- * Le 403 n'est pas appliqué pour l'instant (sécurité à venir).
+ * Le 401 et le 403 sont gérés par SecurityConfig, quand la sécurité est activée.
  */
 @RestController
 @RequestMapping("/api/hospitals/{id}/ehr")

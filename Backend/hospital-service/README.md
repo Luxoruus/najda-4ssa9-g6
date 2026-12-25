@@ -32,6 +32,7 @@ Le service gère, pour chaque hôpital partenaire :
 - Spring Cloud Netflix Eureka Client
 - Spring Cloud OpenFeign (appel REST vers Health Monitoring)
 - Spring Boot Actuator
+- Spring Security, OAuth2 Resource Server (jetons JWT de Keycloak)
 - springdoc-openapi 3.1.1 (Swagger UI)
 - Lombok
 
@@ -82,6 +83,7 @@ Les valeurs de `application.properties` peuvent être remplacées par des variab
 | `HEALTH_MONITORING_URL` | vide (URL directe de Health Monitoring, pour les tests locaux sans Eureka) |
 | `VITALS_ENABLED` | `true` (mettre `false` pour couper la lecture des signes vitaux) |
 | `VITALS_AUTH_ENABLED` | `true` (mettre `false` pour travailler sans Keycloak) |
+| `NAJDA_SECURITY_ENABLED` | `false` (mettre `true` pour exiger un jeton Keycloak, voir [Sécurité](#sécurité)) |
 
 La base `hospital_db` est créée si elle n'existe pas, et les tables sont créées ou mises à jour au démarrage (`ddl-auto=update`).
 
@@ -195,6 +197,27 @@ Corps du POST : `patientId` (obligatoire), `incidentId` (obligatoire), `recordRe
 - `201` : transmission enregistrée, avec `id`, `patientId`, `incidentId`, `hospitalId`, `recordReference`, `receivedAt` et `status` (`RECEIVED`). Chaque appel crée une nouvelle ligne.
 - `400` : champ manquant ou invalide.
 - `404` : hôpital inconnu.
+
+## Sécurité
+
+Le service est un OAuth2 Resource Server (`security/SecurityConfig`), sur le modèle du service Patient. Il vérifie le jeton JWT Keycloak (realm `najda`), puis les rôles du claim `realm_access.roles`.
+
+**L'interrupteur est éteint par défaut**, car Dispatch appelle encore ce service sans jeton. Toutes les requêtes sont alors acceptées, et un avertissement apparaît au démarrage. Pour activer la sécurité, lancer le service avec `NAJDA_SECURITY_ENABLED=true`.
+
+Règles quand la sécurité est activée :
+
+| Requête | Rôles autorisés |
+|---|---|
+| `/actuator/health`, `/actuator/info`, Swagger | sans jeton |
+| `GET /api/hospitals/**` | `OPERATOR`, `PARAMEDIC`, `HOSPITAL`, `ADMIN` |
+| `PATCH` sur les lits, le statut des arrivées et le statut des équipements | `HOSPITAL`, `ADMIN` |
+| `POST /api/hospitals/{id}/ehr` | `OPERATOR`, `HOSPITAL`, `ADMIN` |
+| Autres écritures : création, modification et suppression d'un hôpital | `ADMIN` |
+| Toute autre URL | tout utilisateur authentifié |
+
+- Jeton absent ou invalide : `401`. Rôle insuffisant : `403`. Ces deux réponses n'ont pas de corps JSON.
+- **Limite** : un utilisateur `HOSPITAL` n'est pas limité à son propre hôpital, il peut modifier les données de tous les hôpitaux.
+- **Limite** : les règles ont été testées avec de faux jetons, pas encore avec le vrai realm `najda`.
 
 ## Événements consommés (RabbitMQ)
 
@@ -341,10 +364,10 @@ Arrivées d'urgence de test :
 
 ### Tests unitaires
 
-Ces tests utilisent JUnit 5 et Mockito. Ils n'ont besoin ni de base de données, ni de RabbitMQ, ni de Keycloak (`HealthMonitoringFeignConfigTest` démarre seulement un petit contexte Spring avec Feign) :
+Ces tests utilisent JUnit 5 et Mockito. Ils n'ont besoin ni de base de données, ni de RabbitMQ, ni de Keycloak (`HealthMonitoringFeignConfigTest` et `SecurityConfigTest` démarrent seulement un petit contexte Spring) :
 
 ```bash
-./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest,OutboxServiceTest,OutboxRelayTest,VitalSignsPollerTest,MedicalRecordTransferServiceTest,KeycloakTokenProviderTest,HealthMonitoringFeignConfigTest
+./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest,OutboxServiceTest,OutboxRelayTest,VitalSignsPollerTest,MedicalRecordTransferServiceTest,KeycloakTokenProviderTest,HealthMonitoringFeignConfigTest,SecurityConfigTest
 ```
 
 Le test `HospitalServiceApplicationTests` démarre le contexte Spring complet et a besoin d'une base MySQL accessible : un simple `./mvnw test` échoue sans base.
@@ -412,9 +435,8 @@ Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../..
 ## Limites connues et travaux à venir
 
 - **Consommation RabbitMQ** : validée avec un vrai RabbitMQ 4.4.2 en local, mais avec des messages publiés à la main. Elle n'a pas encore été testée avec les vrais services Dispatch et Live Tracking.
-- Le 403 de POST /ehr n'est pas appliqué : en attente de la sécurité (Keycloak)
 - L'appelant de POST /ehr n'est pas défini dans le dossier
-- La sécurité (Keycloak, rôle HOSPITAL) n'est pas encore appliquée dans ce service ; le test via le Gateway a été fait avec la sécurité désactivée.
+- **Sécurité** : éteinte par défaut tant que Dispatch n'envoie pas de jeton (voir [Sécurité](#sécurité)). Le test via le Gateway a été fait avec la sécurité désactivée.
 - **ETA de `AmbulanceAssigned`** : l'ETA reçue dans cet événement est celle de l'ambulance vers le patient, pas vers l'hôpital. Ce point est à confirmer avec Dispatch.
 - **Suspicion clinique** : `clinicalSuspicion` reste vide, car aucun événement ne la fournit. Seules les données de test en contiennent.
 - **Dockerfile et docker-compose** : à venir.
