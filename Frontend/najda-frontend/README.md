@@ -54,6 +54,22 @@ src/app/
 | Admin (ADMIN) | `/admin/seuils` | Seuils vitaux d'un patient | Samar Zeidi |
 | Admin (ADMIN) | `/admin/patients` | Patients : recherche, création (compte + fiche), modification, suppression ; dossier médical et contacts d'urgence | Nour Sghari |
 
+## Captures — écrans Patient (Nour Sghari)
+
+Avec les données de démonstration du Patient Service (patients 1 à 3).
+
+**Admin > Patients** : recherche, création, suppression
+![Liste des patients](../../Documentation/Captures/patient-service/frontend-01-patients.png)
+
+**Dossier patient** : identité, dossier médical et contacts d'urgence
+![Dossier patient](../../Documentation/Captures/patient-service/frontend-02-dossier-patient.png)
+
+**Famille > Mon proche** : consultation seule
+![Mon proche](../../Documentation/Captures/patient-service/frontend-03-mon-proche.png)
+
+**Nouveau patient** : le compte puis la fiche avec le même numéro
+![Nouveau patient](../../Documentation/Captures/patient-service/frontend-04-nouveau-patient.png)
+
 ## Ajouter ses écrans (pour chaque membre)
 
 1. Créer son dossier `src/app/features/<mon-service>/` (même organisation : `data/`, `components/`, `pages/`).
