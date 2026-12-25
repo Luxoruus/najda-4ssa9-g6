@@ -9,6 +9,7 @@ import com.najda.incident.event.MonitoringEvent;
 import com.najda.incident.exception.ConflictException;
 import com.najda.incident.exception.ResourceNotFoundException;
 import com.najda.incident.repository.AlertRepository;
+import com.najda.incident.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -99,7 +100,7 @@ public class AlertService {
     /** Confirmation par l'operateur avant la fin des 30 s. */
     @Transactional
     public Alert confirm(Long id) {
-        return confirmInternal(getPending(id), IncidentService.BY_OPERATOR);
+        return confirmInternal(getPending(id), CurrentUser.nameOr(IncidentService.BY_OPERATOR));
     }
 
     /** « Je vais bien » ou annulation par l'operateur. */

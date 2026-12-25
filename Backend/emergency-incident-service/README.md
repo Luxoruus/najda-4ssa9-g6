@@ -85,6 +85,21 @@ Message `incident.created` (lu par Dispatch comme `IncidentCreatedEvent`) :
 - **Idempotence** : un événement reçu deux fois (même `eventId`) n'est traité qu'une fois.
 - **Un seul incident actif par patient** (index unique partiel PostgreSQL) : une nouvelle alerte est fusionnée avec l'incident en cours.
 
+## Sécurité (Keycloak)
+
+Le service vérifie le jeton JWT transmis par la Gateway (realm `najda`) et contrôle les rôles (`SecurityConfig`) :
+
+| Action | Rôles |
+|---|---|
+| Consulter incidents, historique, alertes (`GET`) | OPERATOR, PARAMEDIC, HOSPITAL, ADMIN |
+| Répondre « je vais bien » (`POST /api/v1/alerts/{id}/cancel`) | ELDER et FAMILY (leur patient seulement), OPERATOR, ADMIN |
+| Créer, confirmer, changer la priorité, annuler, clôturer | OPERATOR, ADMIN |
+
+- Une famille ou une personne âgée est limitée au patient de son compte (claim `patient_id`) : sinon **403**.
+- L'historique enregistre le nom de l'utilisateur connecté (ex. `operateur`) ; `SYSTEM` pour les actions automatiques.
+- Les événements RabbitMQ ne passent pas par HTTP et ne sont pas concernés.
+- Sans Keycloak : `najda.security.enabled=false` (déjà le cas avec le profil `h2`).
+
 ## Tester sans les autres services
 
 RabbitMQ Management (http://localhost:15672, guest/guest) → Exchanges → `monitoring.events` → *Publish message* :

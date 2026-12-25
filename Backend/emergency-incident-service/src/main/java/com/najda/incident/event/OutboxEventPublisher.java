@@ -64,7 +64,7 @@ public class OutboxEventPublisher {
 
     /** Dispatch accepte MEDIUM, HIGH ou CRITICAL (SeverityLevel) : LOW est envoye comme MEDIUM. */
     private static String severity(Priority priority) {
-        return priority == Priority.LOW ? Priority.MEDIUM.name() : priority.name();
+        return priority.name();
     }
 
     private static String requiredType(Priority priority) {

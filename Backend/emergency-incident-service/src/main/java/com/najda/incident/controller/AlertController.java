@@ -2,6 +2,7 @@ package com.najda.incident.controller;
 
 import com.najda.incident.dto.AlertResponse;
 import com.najda.incident.entity.enums.AlertStatus;
+import com.najda.incident.security.PatientAccess;
 import com.najda.incident.service.AlertService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,7 @@ import java.util.List;
 public class AlertController {
 
     private final AlertService alertService;
+    private final PatientAccess patientAccess;
 
     /** GET /api/v1/alerts?status=PENDING : 200 */
     @GetMapping
@@ -35,9 +37,11 @@ public class AlertController {
         return AlertResponse.from(alertService.confirm(id));
     }
 
-    /** POST /api/v1/alerts/{id}/cancel : 200, 404, 409 */
+    /** POST /api/v1/alerts/{id}/cancel : 200, 403 (autre patient), 404, 409 */
     @PostMapping("/{id}/cancel")
     public AlertResponse cancel(@PathVariable Long id) {
+        // une famille ou une personne agee ne peut annuler que l'alerte de son patient
+        patientAccess.check(alertService.get(id).getPatientId());
         return AlertResponse.from(alertService.cancel(id));
     }
 }

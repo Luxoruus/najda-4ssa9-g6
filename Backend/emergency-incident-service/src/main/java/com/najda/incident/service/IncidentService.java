@@ -12,6 +12,7 @@ import com.najda.incident.exception.ConflictException;
 import com.najda.incident.exception.ResourceNotFoundException;
 import com.najda.incident.repository.IncidentRepository;
 import com.najda.incident.repository.IncidentStatusHistoryRepository;
+import com.najda.incident.security.CurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -48,7 +49,7 @@ public class IncidentService {
     @Transactional
     public Incident createManual(CreateIncidentRequest request) {
         return create(request.patientId(), null, request.priority(), request.reason(),
-                request.latitude(), request.longitude(), BY_OPERATOR);
+                request.latitude(), request.longitude(), CurrentUser.nameOr(BY_OPERATOR));
     }
 
     /**
@@ -151,14 +152,14 @@ public class IncidentService {
 
     @Transactional
     public Incident cancel(Long id, String reason) {
-        Incident incident = changeStatus(get(id), IncidentStatus.CANCELLED, reason, BY_OPERATOR);
+        Incident incident = changeStatus(get(id), IncidentStatus.CANCELLED, reason, CurrentUser.nameOr(BY_OPERATOR));
         outboxPublisher.incidentCancelled(incident);
         return incident;
     }
 
     @Transactional
     public Incident close(Long id, String reason) {
-        Incident incident = changeStatus(get(id), IncidentStatus.CLOSED, reason, BY_OPERATOR);
+        Incident incident = changeStatus(get(id), IncidentStatus.CLOSED, reason, CurrentUser.nameOr(BY_OPERATOR));
         outboxPublisher.incidentClosed(incident);
         return incident;
     }
