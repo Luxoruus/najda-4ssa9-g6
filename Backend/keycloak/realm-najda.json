@@ -118,6 +118,30 @@
       "serviceAccountsEnabled": true
     },
     {
+      "clientId": "najda-incident-service",
+      "name": "Najda - service Incident (appels automatiques vers Patient)",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "najda-incident-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    },
+    {
+      "clientId": "najda-dispatch-service",
+      "name": "Najda - service Ambulance & Dispatch (appels automatiques vers Patient)",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "najda-dispatch-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    },
+    {
       "clientId": "najda-postman",
       "name": "Najda - tests Postman (développement uniquement)",
       "enabled": true,
@@ -286,6 +310,24 @@
       "serviceAccountClientId": "najda-hospital-service",
       "realmRoles": [
         "HOSPITAL",
+        "default-roles-najda"
+      ]
+    },
+    {
+      "username": "service-account-najda-incident-service",
+      "enabled": true,
+      "serviceAccountClientId": "najda-incident-service",
+      "realmRoles": [
+        "OPERATOR",
+        "default-roles-najda"
+      ]
+    },
+    {
+      "username": "service-account-najda-dispatch-service",
+      "enabled": true,
+      "serviceAccountClientId": "najda-dispatch-service",
+      "realmRoles": [
+        "PARAMEDIC",
         "default-roles-najda"
       ]
     }

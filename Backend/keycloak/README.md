@@ -49,6 +49,7 @@ Le patient d'une famille ou d'une personne âgée est l'attribut `patient_id` de
 | Client `najda-frontend` | Application Angular : client public, connexion avec PKCE, retour vers http://localhost:4200 |
 | Client `najda-device` | Montres connectées : client confidentiel (*client credentials*), rôle DEVICE |
 | Client `najda-hospital-service` | Service Hôpital : client confidentiel (*client credentials*), rôle HOSPITAL, pour lire les constantes vitales sans utilisateur connecté |
+| Clients `najda-incident-service` et `najda-dispatch-service` | Services Incident (rôle OPERATOR) et Dispatch (rôle PARAMEDIC) : *client credentials*, pour lire le Patient Service à la réception d'un événement RabbitMQ |
 | Client `najda-postman` | Tests Postman uniquement (connexion par mot de passe) — **à supprimer en production** |
 | Jeton d'accès | Valide 15 minutes, renouvelé automatiquement par l'application |
 
