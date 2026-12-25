@@ -1,0 +1,110 @@
+<form [formGroup]="form" (ngSubmit)="save()" class="dialog">
+  <header class="dialog-head">
+    <span class="icon-chip"><mat-icon>{{ editing ? 'edit' : 'person_add' }}</mat-icon></span>
+    <div>
+      <h2>{{ editing ? 'Modifier la fiche' : 'Nouveau patient' }}</h2>
+      <p>{{ editing ? 'Identité et coordonnées du patient.' : 'Un compte patient est créé, puis sa fiche avec le même numéro.' }}</p>
+    </div>
+  </header>
+
+  <div class="dialog-body">
+    @if (!editing) {
+      <h3 class="group-title"><mat-icon>badge</mat-icon> Compte</h3>
+      <div class="grid-2">
+        <div class="field">
+          <label for="email">Email</label>
+          <mat-form-field appearance="outline" class="soft">
+            <mat-icon matPrefix>mail</mat-icon>
+            <input id="email" matInput type="email" formControlName="email" placeholder="prenom.nom@najda.test"
+                   autocomplete="off">
+            @if (form.controls.email.hasError('required')) {
+              <mat-error>L'email est obligatoire.</mat-error>
+            } @else if (form.controls.email.invalid) {
+              <mat-error>Email invalide.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+        <div class="field">
+          <label for="password">Mot de passe provisoire</label>
+          <mat-form-field appearance="outline" class="soft">
+            <mat-icon matPrefix>lock</mat-icon>
+            <input id="password" matInput [type]="hidePassword() ? 'password' : 'text'" formControlName="motDePasse"
+                   autocomplete="new-password">
+            <button mat-icon-button matSuffix type="button" (click)="hidePassword.set(!hidePassword())"
+                    [attr.aria-label]="hidePassword() ? 'Afficher le mot de passe' : 'Masquer le mot de passe'">
+              <mat-icon>{{ hidePassword() ? 'visibility' : 'visibility_off' }}</mat-icon>
+            </button>
+            @if (form.controls.motDePasse.invalid) {
+              <mat-error>8 caractères minimum.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      </div>
+    }
+
+    <h3 class="group-title"><mat-icon>person</mat-icon> Identité</h3>
+    <div class="grid-2">
+      <div class="field">
+        <label for="prenom">Prénom</label>
+        <mat-form-field appearance="outline" class="soft">
+          <input id="prenom" matInput formControlName="prenom" placeholder="Ex. : Mongi">
+          @if (form.controls.prenom.invalid) {
+            <mat-error>Le prénom est obligatoire.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <div class="field">
+        <label for="nom">Nom</label>
+        <mat-form-field appearance="outline" class="soft">
+          <input id="nom" matInput formControlName="nom" placeholder="Ex. : Sghari">
+          @if (form.controls.nom.invalid) {
+            <mat-error>Le nom est obligatoire.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <div class="field">
+        <label for="birth">Date de naissance</label>
+        <mat-form-field appearance="outline" class="soft">
+          <mat-icon matPrefix>cake</mat-icon>
+          <input id="birth" matInput [matDatepicker]="picker" formControlName="dateNaissance" [max]="today"
+                 placeholder="JJ/MM/AAAA">
+          <mat-datepicker-toggle matIconSuffix [for]="picker" />
+          <mat-datepicker #picker [startAt]="birthStart" startView="multi-year" />
+          @if (form.controls.dateNaissance.hasError('future')) {
+            <mat-error>La date doit être dans le passé.</mat-error>
+          } @else if (form.controls.dateNaissance.invalid) {
+            <mat-error>Date de naissance obligatoire (JJ/MM/AAAA).</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <div class="field">
+        <label for="phone">Téléphone</label>
+        <mat-form-field appearance="outline" class="soft">
+          <mat-icon matPrefix>call</mat-icon>
+          <input id="phone" matInput type="tel" formControlName="telephone" placeholder="+21698111222">
+          @if (form.controls.telephone.invalid) {
+            <mat-error>8 à 15 chiffres, éventuellement précédés de +.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+      <div class="field span-2">
+        <label for="address">Adresse</label>
+        <mat-form-field appearance="outline" class="soft">
+          <mat-icon matPrefix>home</mat-icon>
+          <input id="address" matInput formControlName="adresse" placeholder="Rue, ville">
+          @if (form.controls.adresse.invalid) {
+            <mat-error>L'adresse est obligatoire.</mat-error>
+          }
+        </mat-form-field>
+      </div>
+    </div>
+  </div>
+
+  <footer class="dialog-actions">
+    <button type="button" class="btn-ghost" mat-dialog-close>Annuler</button>
+    <button type="submit" class="btn-main" [disabled]="saving()">
+      <mat-icon>{{ editing ? 'save' : 'person_add' }}</mat-icon>
+      {{ saving() ? 'Enregistrement…' : (editing ? 'Enregistrer' : 'Créer le patient') }}
+    </button>
+  </footer>
+</form>

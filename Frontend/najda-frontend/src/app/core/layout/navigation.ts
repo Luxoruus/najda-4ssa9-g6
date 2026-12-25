@@ -33,6 +33,7 @@ export const NAVIGATION: NavSpace[] = [
       { label: 'Signes vitaux', path: '/famille/signes-vitaux', icon: 'monitor_heart' },
       { label: 'Alertes', path: '/famille/alertes', icon: 'notifications_active' },
       { label: 'Messages', path: '/famille/messages', icon: 'sms' },
+      { label: 'Mon proche', path: '/famille/mon-proche', icon: 'badge' },
     ],
   },
   {
@@ -44,6 +45,7 @@ export const NAVIGATION: NavSpace[] = [
       { label: 'Incidents', path: '/operateur/incidents', icon: 'emergency' },
       { label: 'Dispatches', path: '/operateur/dispatches', icon: 'local_shipping' },
       { label: 'Notifications', path: '/operateur/notifications', icon: 'notifications' },
+      { label: 'Patients', path: '/operateur/patients', icon: 'patient_list' },
     ],
   },
   {
@@ -67,6 +69,7 @@ export const NAVIGATION: NavSpace[] = [
     basePath: '/admin',
     links: [
       { label: 'Appareils', path: '/admin/appareils', icon: 'watch' },
+      { label: 'Patients', path: '/admin/patients', icon: 'patient_list' },
       { label: 'Seuils vitaux', path: '/admin/seuils', icon: 'tune' },
       { label: 'Ambulances', path: '/admin/ambulances', icon: 'airport_shuttle' },
       { label: 'Équipages', path: '/admin/equipages', icon: 'groups' },

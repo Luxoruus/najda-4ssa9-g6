@@ -1,0 +1,299 @@
+<div class="page">
+  @if (!ownPatient()) {
+    <a class="back" [routerLink]="backLink()"><mat-icon>arrow_back</mat-icon> Tous les patients</a>
+  }
+
+  <app-page-header [title]="ownPatient() ? 'Mon proche' : 'Dossier patient'" [subtitle]="subtitle()">
+    @if (patient()) {
+      @if (canSeeVitals) {
+        <button class="btn-ghost" (click)="openVitals()"><mat-icon>monitor_heart</mat-icon> Signes vitaux</button>
+      }
+      @if (canEdit()) {
+        <button class="btn-ghost" (click)="editPatient()"><mat-icon>edit</mat-icon> Modifier la fiche</button>
+        <button class="btn-soft-danger" (click)="deletePatient()"><mat-icon>delete</mat-icon> Supprimer</button>
+      }
+    }
+  </app-page-header>
+
+  @if (loading()) {
+    <div class="layout">
+      <div class="col">
+        <div class="skeleton sk-identity"></div>
+        <div class="skeleton sk-medical"></div>
+      </div>
+      <div class="skeleton sk-contacts"></div>
+    </div>
+  } @else if (status() === 'not-found') {
+    <section class="n-card">
+      <app-state-panel icon="person_search" title="Patient introuvable"
+                       [message]="ownPatient() ? 'Le patient associé à votre compte n\'a pas encore de fiche.' : 'Aucune fiche ne porte ce numéro.'" />
+    </section>
+  } @else if (status() === 'forbidden') {
+    <section class="n-card">
+      <app-state-panel icon="lock" title="Accès refusé"
+                       message="Votre compte ne permet pas de consulter ce patient." />
+    </section>
+  } @else if (status() === 'unreachable') {
+    <section class="n-card">
+      <app-state-panel kind="error" title="Service Patient injoignable"
+                       message="Le dossier ne peut pas être chargé pour le moment." (retry)="retry()" />
+    </section>
+  } @else if (patient(); as p) {
+    <div class="layout">
+      <div class="col">
+        <!-- ============ IDENTITÉ ============ -->
+        <section class="identity">
+          <div class="id-top">
+            <span class="big-avatar">{{ initialsOf(name()) }}</span>
+            <div class="id-name">
+              <h2>{{ name() }}</h2>
+              <div class="chips">
+                <span class="chip"><mat-icon>cake</mat-icon>{{ age() }} ans</span>
+                <span class="chip"><mat-icon>tag</mat-icon>Patient n°{{ p.id }}</span>
+                @if (record()?.groupeSanguin; as group) {
+                  <span class="chip blood"><mat-icon>bloodtype</mat-icon>{{ group }}</span>
+                }
+              </div>
+            </div>
+          </div>
+          <dl class="facts">
+            <div>
+              <dt><mat-icon>event</mat-icon>Date de naissance</dt>
+              <dd>{{ p.dateNaissance | date: 'dd MMMM yyyy' }}</dd>
+            </div>
+            <div>
+              <dt><mat-icon>call</mat-icon>Téléphone</dt>
+              <dd><a class="tel" [href]="'tel:' + p.telephone">{{ p.telephone }}</a></dd>
+            </div>
+            <div class="wide">
+              <dt><mat-icon>home</mat-icon>Adresse</dt>
+              <dd>{{ p.adresse }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- ============ DOSSIER MÉDICAL ============ -->
+        <section class="n-card medical">
+          <div class="n-card-head">
+            <div class="head-title">
+              <span class="icon-chip critical"><mat-icon>medical_information</mat-icon></span>
+              <div>
+                <h2 class="n-card-title">Dossier médical</h2>
+                <p class="n-card-sub">Informations transmises aux secours lors d'une urgence.</p>
+              </div>
+            </div>
+            @if (canEdit() && !editingRecord() && record()) {
+              <div class="btn-row">
+                <button mat-icon-button class="icon-danger" matTooltip="Supprimer le dossier"
+                        aria-label="Supprimer le dossier médical" (click)="deleteRecord()">
+                  <mat-icon>delete</mat-icon>
+                </button>
+                <button mat-stroked-button (click)="startRecordEdit()"><mat-icon>edit</mat-icon> Modifier</button>
+              </div>
+            }
+          </div>
+
+          @if (editingRecord()) {
+            <form [formGroup]="recordForm" (ngSubmit)="saveRecord()" class="record-form">
+              <div class="field blood-field">
+                <label id="blood-label">Groupe sanguin</label>
+                <div class="blood-picker" role="radiogroup" aria-labelledby="blood-label">
+                  @for (group of bloodGroups; track group) {
+                    <button type="button" class="blood-option" role="radio"
+                            [class.selected]="recordForm.controls.groupeSanguin.value === group"
+                            [attr.aria-checked]="recordForm.controls.groupeSanguin.value === group"
+                            (click)="toggleBloodGroup(group)">{{ group }}</button>
+                  }
+                </div>
+                <small class="muted">Cliquez à nouveau pour retirer le groupe sanguin.</small>
+              </div>
+              <div class="field">
+                <label for="allergies">Allergies</label>
+                <mat-form-field appearance="outline" class="soft">
+                  <textarea id="allergies" matInput formControlName="allergies" rows="2"
+                            placeholder="Séparées par des virgules. Ex. : Pénicilline, arachides"></textarea>
+                </mat-form-field>
+              </div>
+              <div class="field">
+                <label for="antecedents">Antécédents</label>
+                <mat-form-field appearance="outline" class="soft">
+                  <textarea id="antecedents" matInput formControlName="antecedents" rows="2"
+                            placeholder="Ex. : Hypertension, diabète de type 2"></textarea>
+                </mat-form-field>
+              </div>
+              <div class="field">
+                <label for="traitements">Traitements en cours</label>
+                <mat-form-field appearance="outline" class="soft">
+                  <textarea id="traitements" matInput formControlName="traitements" rows="2"
+                            placeholder="Un traitement par ligne. Ex. : Amlodipine 5 mg le matin"></textarea>
+                </mat-form-field>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn-ghost" (click)="editingRecord.set(false)">Annuler</button>
+                <button type="submit" class="btn-main" [disabled]="savingRecord()">
+                  <mat-icon>save</mat-icon> {{ savingRecord() ? 'Enregistrement…' : 'Enregistrer le dossier' }}
+                </button>
+              </div>
+            </form>
+          } @else if (record(); as r) {
+            <div class="medical-grid">
+              <div class="blood-tile" [class.empty]="!r.groupeSanguin">
+                <mat-icon>water_drop</mat-icon>
+                <strong>{{ r.groupeSanguin ?? '—' }}</strong>
+                <span>Groupe sanguin</span>
+              </div>
+              <div class="medical-lists">
+                <div class="m-block">
+                  <h3><mat-icon>warning</mat-icon>Allergies</h3>
+                  @if (allergies().length) {
+                    <div class="tags">
+                      @for (item of allergies(); track $index) {
+                        <span class="tag allergy">{{ item }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <p class="muted">Aucune allergie connue.</p>
+                  }
+                </div>
+                <div class="m-block">
+                  <h3><mat-icon>history</mat-icon>Antécédents</h3>
+                  @if (antecedents().length) {
+                    <div class="tags">
+                      @for (item of antecedents(); track $index) {
+                        <span class="tag">{{ item }}</span>
+                      }
+                    </div>
+                  } @else {
+                    <p class="muted">Aucun antécédent renseigné.</p>
+                  }
+                </div>
+              </div>
+            </div>
+            <div class="m-block treatments">
+              <h3><mat-icon>medication</mat-icon>Traitements en cours</h3>
+              @if (treatments().length) {
+                <ul>
+                  @for (item of treatments(); track $index) {
+                    <li><span class="pill-dot"></span>{{ item }}</li>
+                  }
+                </ul>
+              } @else {
+                <p class="muted">Aucun traitement renseigné.</p>
+              }
+            </div>
+          } @else {
+            <app-state-panel [compact]="true" icon="inbox" title="Pas encore de dossier médical"
+                             [message]="canEdit() ? 'Renseignez le groupe sanguin, les allergies et les traitements.' : 'Aucune information médicale n\'a été saisie.'">
+              @if (canEdit()) {
+                <button class="btn-main" (click)="startRecordEdit()"><mat-icon>add</mat-icon> Créer le dossier</button>
+              }
+            </app-state-panel>
+          }
+        </section>
+      </div>
+
+      <!-- ============ CONTACTS D'URGENCE ============ -->
+      <section class="n-card contacts">
+        <div class="n-card-head">
+          <div class="head-title">
+            <span class="icon-chip"><mat-icon>contact_phone</mat-icon></span>
+            <div>
+              <h2 class="n-card-title">Contacts d'urgence</h2>
+              <p class="n-card-sub">{{ contacts().length }} proche(s) à prévenir</p>
+            </div>
+          </div>
+          @if (canEdit() && editingContact() === null) {
+            <button mat-stroked-button (click)="startContactEdit(null)"><mat-icon>person_add</mat-icon> Ajouter</button>
+          }
+        </div>
+
+        @if (editingContact() === 'new') {
+          <ng-container [ngTemplateOutlet]="contactFormTpl" />
+        }
+
+        @if (contacts().length === 0 && editingContact() !== 'new') {
+          <app-state-panel [compact]="true" icon="inbox" title="Aucun contact d'urgence"
+                           [message]="canEdit() ? 'Ajoutez un proche à prévenir en cas d\'alerte.' : ''" />
+        } @else {
+          <ul class="contact-list">
+            @for (c of contacts(); track c.id; let first = $first) {
+              @if (editingContact() === c.id) {
+                <li><ng-container [ngTemplateOutlet]="contactFormTpl" /></li>
+              } @else {
+                <li class="contact">
+                  <span class="c-avatar">{{ initialsOf(c.nom) }}</span>
+                  <div class="c-main">
+                    <div class="c-name">
+                      <strong>{{ c.nom }}</strong>
+                      <span class="relation">{{ c.lien }}</span>
+                    </div>
+                    <a class="c-phone" [href]="'tel:' + c.telephone">{{ c.telephone }}</a>
+                    @if (first) {
+                      <span class="first"><mat-icon>notifications_active</mat-icon>Prévenu(e) en premier</span>
+                    }
+                  </div>
+                  <div class="c-actions">
+                    <a mat-icon-button class="call" [href]="'tel:' + c.telephone" matTooltip="Appeler"
+                       [attr.aria-label]="'Appeler ' + c.nom"><mat-icon>call</mat-icon></a>
+                    @if (canEdit()) {
+                      <button mat-icon-button matTooltip="Modifier" [attr.aria-label]="'Modifier ' + c.nom"
+                              (click)="startContactEdit(c)"><mat-icon>edit</mat-icon></button>
+                      <button mat-icon-button class="icon-danger" matTooltip="Retirer" [attr.aria-label]="'Retirer ' + c.nom"
+                              (click)="deleteContact(c)"><mat-icon>delete</mat-icon></button>
+                    }
+                  </div>
+                </li>
+              }
+            }
+          </ul>
+        }
+      </section>
+    </div>
+  }
+</div>
+
+<ng-template #contactFormTpl>
+  <form [formGroup]="contactForm" (ngSubmit)="saveContact()" class="contact-form">
+    <div class="field">
+      <label for="c-nom">Nom</label>
+      <mat-form-field appearance="outline" class="soft">
+        <mat-icon matPrefix>person</mat-icon>
+        <input id="c-nom" matInput formControlName="nom" placeholder="Ex. : Nour Sghari">
+        @if (contactForm.controls.nom.invalid) {
+          <mat-error>Le nom est obligatoire.</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    <div class="field">
+      <label for="c-phone">Téléphone</label>
+      <mat-form-field appearance="outline" class="soft">
+        <mat-icon matPrefix>call</mat-icon>
+        <input id="c-phone" matInput type="tel" formControlName="telephone" placeholder="+21655123456">
+        @if (contactForm.controls.telephone.invalid) {
+          <mat-error>8 à 15 chiffres, éventuellement précédés de +.</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    <div class="field">
+      <label for="c-lien">Lien avec le patient</label>
+      <mat-form-field appearance="outline" class="soft">
+        <mat-icon matPrefix>diversity_1</mat-icon>
+        <input id="c-lien" matInput formControlName="lien" placeholder="Ex. : Fille" [matAutocomplete]="links">
+        <mat-autocomplete #links="matAutocomplete">
+          @for (link of contactLinks; track link) {
+            <mat-option [value]="link">{{ link }}</mat-option>
+          }
+        </mat-autocomplete>
+        @if (contactForm.controls.lien.invalid) {
+          <mat-error>Le lien est obligatoire.</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn-ghost" (click)="cancelContactEdit()">Annuler</button>
+      <button type="submit" class="btn-main" [disabled]="savingContact()">
+        <mat-icon>save</mat-icon> {{ savingContact() ? 'Enregistrement…' : 'Enregistrer' }}
+      </button>
+    </div>
+  </form>
+</ng-template>
