@@ -8,4 +8,4 @@ HELP.md
 # Tests IntelliJ HTTP Client (gardés en local)
 http/
 # Réglages locaux (ex. sécurité coupée sans Keycloak)
-config/
+/config/
