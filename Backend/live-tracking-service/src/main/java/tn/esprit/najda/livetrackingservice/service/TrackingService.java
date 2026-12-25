@@ -21,6 +21,7 @@ import tn.esprit.najda.livetrackingservice.messaging.TrackingEventPublisher;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -91,6 +92,108 @@ public class TrackingService {
         AmbulanceTracker tracker = ambulanceTrackerRepository.findById(ambulanceId)
                 .orElseGet(() -> AmbulanceTracker.builder().ambulanceId(ambulanceId).build());
 
+        tracker.setTargetType(TargetType.PATIENT);
+        return applyMission(tracker, incidentId, dispatchId, destinationId, hospitalId, origin, destination);
+    }
+
+    /**
+     * Mission start used by the GPS simulator: identifiers omitted by the request are kept
+     * from the mission the ambulance is already being tracked on.
+     */
+    public AmbulanceTracker startSimulatedTracking(
+            String ambulanceId,
+            String incidentId,
+            String destinationId,
+            Location origin,
+            Location destination
+    ) {
+        AmbulanceTracker tracker = ambulanceTrackerRepository.findById(ambulanceId)
+                .orElseGet(() -> AmbulanceTracker.builder().ambulanceId(ambulanceId).build());
+
+        boolean active = tracker.isTrackingActive();
+        if (!active || tracker.getTargetType() == null) {
+            tracker.setTargetType(TargetType.PATIENT);
+        }
+        return applyMission(
+                tracker,
+                incidentId == null && active ? tracker.getActiveIncidentId() : incidentId,
+                active ? tracker.getActiveDispatchId() : null,
+                destinationId == null && active ? tracker.getDestinationId() : destinationId,
+                active ? tracker.getHospitalId() : null,
+                origin,
+                destination
+        );
+    }
+
+    /**
+     * Hospital leg: retargets the ambulance to the hospital and re-arms arrival detection.
+     * Without hospital coordinates the patient destination is dropped, so that it cannot
+     * be reported as an arrival at the hospital.
+     */
+    public void startHospitalTransport(
+            String ambulanceId,
+            String dispatchId,
+            String incidentId,
+            String hospitalId,
+            Location hospital
+    ) {
+        Optional<AmbulanceTracker> found = ambulanceId != null && !ambulanceId.isBlank()
+                ? ambulanceTrackerRepository.findById(ambulanceId)
+                : ambulanceTrackerRepository.findByActiveDispatchId(dispatchId);
+        if (found.isEmpty() && (ambulanceId == null || ambulanceId.isBlank())) {
+            log.warn("No tracker for transport start (dispatch={})", dispatchId);
+            return;
+        }
+        AmbulanceTracker tracker = found
+                .orElseGet(() -> AmbulanceTracker.builder().ambulanceId(ambulanceId).build());
+
+        if (dispatchId != null) {
+            tracker.setActiveDispatchId(dispatchId);
+        }
+        if (incidentId != null) {
+            tracker.setActiveIncidentId(incidentId);
+        }
+        if (hospitalId != null) {
+            tracker.setHospitalId(hospitalId);
+            tracker.setDestinationId(hospitalId);
+        }
+        tracker.setTargetType(TargetType.HOSPITAL);
+        tracker.setDestinationLocation(hospital);
+        tracker.setTrackingActive(true);
+        tracker.setArrivalNotified(false);
+        tracker.setCurrentRouteId(null);
+        tracker.setLastEstimatedEtaSeconds(null);
+        applyRoute(tracker);
+
+        AmbulanceTracker saved = ambulanceTrackerRepository.save(tracker);
+
+        Location current = saved.getCurrentLocation();
+        webSocketHandler.broadcastUpdate(new TrackingUpdateMessage(
+                "ETA_UPDATED",
+                TrackedEntityType.AMBULANCE.name(),
+                saved.getAmbulanceId(),
+                saved.getActiveIncidentId(),
+                saved.getActiveDispatchId(),
+                current != null ? current.getLatitude() : null,
+                current != null ? current.getLongitude() : null,
+                saved.getSpeed(),
+                saved.getHeading(),
+                saved.getLastEstimatedEtaSeconds(),
+                false,
+                Instant.now()
+        ));
+        eventPublisher.publishEtaUpdated(saved);
+    }
+
+    private AmbulanceTracker applyMission(
+            AmbulanceTracker tracker,
+            String incidentId,
+            String dispatchId,
+            String destinationId,
+            String hospitalId,
+            Location origin,
+            Location destination
+    ) {
         if (origin != null) {
             tracker.updateLocation(origin);
         }
@@ -103,15 +206,21 @@ public class TrackingService {
         tracker.setTrackingActive(true);
         tracker.setArrivalNotified(false);
 
-        if (tracker.getCurrentLocation() != null && destination != null) {
-            Route route = routeCalculationService.generateRoute(
-                    tracker.getCurrentLocation(), destination, incidentId, ambulanceId
-            );
-            tracker.setCurrentRouteId(route.getRouteId());
-            tracker.setLastEstimatedEtaSeconds(route.getEstimatedTimeInSeconds());
-        }
+        applyRoute(tracker);
 
         return ambulanceTrackerRepository.save(tracker);
+    }
+
+    private void applyRoute(AmbulanceTracker tracker) {
+        if (tracker.getCurrentLocation() == null || tracker.getDestinationLocation() == null) {
+            return;
+        }
+        Route route = routeCalculationService.generateRoute(
+                tracker.getCurrentLocation(), tracker.getDestinationLocation(),
+                tracker.getActiveIncidentId(), tracker.getAmbulanceId()
+        );
+        tracker.setCurrentRouteId(route.getRouteId());
+        tracker.setLastEstimatedEtaSeconds(route.getEstimatedTimeInSeconds());
     }
 
     public void stopMissionTrackingByIncident(String incidentId) {
@@ -128,6 +237,7 @@ public class TrackingService {
         tracker.setActiveDispatchId(null);
         tracker.setDestinationId(null);
         tracker.setDestinationLocation(null);
+        tracker.setTargetType(null);
         tracker.setHospitalId(null);
         tracker.setCurrentRouteId(null);
         tracker.setLastEstimatedEtaSeconds(null);
@@ -274,8 +384,8 @@ public class TrackingService {
     private AmbulanceLocationResponse toAmbulanceResponse(AmbulanceTracker t) {
         return new AmbulanceLocationResponse(
                 t.getAmbulanceId(),
-                t.getCurrentLocation().getLatitude(),
-                t.getCurrentLocation().getLongitude(),
+                t.getCurrentLocation() != null ? t.getCurrentLocation().getLatitude() : null,
+                t.getCurrentLocation() != null ? t.getCurrentLocation().getLongitude() : null,
                 t.getSpeed(),
                 t.getHeading(),
                 t.getDestinationId(),

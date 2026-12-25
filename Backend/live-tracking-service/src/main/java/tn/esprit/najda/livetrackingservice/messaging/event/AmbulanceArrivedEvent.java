@@ -9,6 +9,7 @@ public record AmbulanceArrivedEvent(
         String incidentId,
         String dispatchId,
         String destinationId,
+        String targetType,
         double latitude,
         double longitude,
         Instant occurredAt

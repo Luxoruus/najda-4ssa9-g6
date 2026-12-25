@@ -33,6 +33,7 @@ public class AmbulanceTracker {
 
     private String destinationId;
     private Location destinationLocation;
+    private TargetType targetType;
 
     @Indexed
     private String activeIncidentId;

@@ -43,12 +43,10 @@ public class GpsSimulationService {
                 .timestamp(Instant.now())
                 .build();
 
-        trackingService.startMissionTracking(
+        trackingService.startSimulatedTracking(
                 request.ambulanceId(),
                 request.incidentId(),
-                null,
                 request.destinationId(),
-                null,
                 origin,
                 destination
         );

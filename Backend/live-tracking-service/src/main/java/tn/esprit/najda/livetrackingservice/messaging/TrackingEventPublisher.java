@@ -10,6 +10,7 @@ import tn.esprit.najda.livetrackingservice.messaging.event.AmbulanceArrivedEvent
 import tn.esprit.najda.livetrackingservice.messaging.event.EtaUpdatedEvent;
 import tn.esprit.najda.livetrackingservice.messaging.event.PositionUpdatedEvent;
 import tn.esprit.najda.livetrackingservice.model.AmbulanceTracker;
+import tn.esprit.najda.livetrackingservice.model.TargetType;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -85,6 +86,7 @@ public class TrackingEventPublisher {
                 tracker.getActiveIncidentId(),
                 tracker.getActiveDispatchId(),
                 tracker.getDestinationId(),
+                (tracker.getTargetType() != null ? tracker.getTargetType() : TargetType.PATIENT).name(),
                 tracker.getCurrentLocation().getLatitude(),
                 tracker.getCurrentLocation().getLongitude(),
                 now

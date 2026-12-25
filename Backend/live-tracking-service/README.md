@@ -38,11 +38,12 @@ Handles live ambulance/patient GPS tracking, MongoDB `2dsphere` proximity querie
 All outbound events share the team envelope (`eventId`, `eventType`, `occurredAt`):
 - `tracking.ambulance.location.updated` -> `PositionUpdated` (`ambulanceId`, `incidentId`, `dispatchId`, `latitude`, `longitude`, `speed`, `heading`)
 - `tracking.eta.updated` -> `EtaUpdated` (`ambulanceId`, `incidentId`, `dispatchId`, `hospitalId`, `etaSeconds`, `estimatedArrivalTime`)
-- `tracking.ambulance.arrived` -> `AmbulanceArrived` (`ambulanceId`, `incidentId`, `dispatchId`, `destinationId`, `latitude`, `longitude`)
+- `tracking.ambulance.arrived` -> `AmbulanceArrived` (`ambulanceId`, `incidentId`, `dispatchId`, `destinationId`, `targetType` = `PATIENT`/`HOSPITAL`, `latitude`, `longitude`)
 
 ### Consumed (Idempotent via `processed_events` TTL collection)
 - Exchange `dispatch.events`:
     - `dispatch.ambulance.assigned` -> `AmbulanceAssigned` (starts mission tracking & calculates initial route/ETA)
+    - `dispatch.transport.started` -> `PatientTransportStarted` (retargets to the hospital, recalculates ETA, publishes `EtaUpdated`)
     - `dispatch.completed`, `dispatch.cancelled` -> stops mission tracking
 - Exchange `incident.events`:
     - `incident.cancelled`, `incident.closed` -> stops mission tracking

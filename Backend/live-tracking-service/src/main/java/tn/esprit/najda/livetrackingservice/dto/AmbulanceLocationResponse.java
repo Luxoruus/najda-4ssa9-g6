@@ -4,8 +4,8 @@ import java.time.Instant;
 
 public record AmbulanceLocationResponse(
         String ambulanceId,
-        double latitude,
-        double longitude,
+        Double latitude,   // null until the first GPS fix
+        Double longitude,  // null until the first GPS fix
         double speed,
         double heading,
         String destinationId,

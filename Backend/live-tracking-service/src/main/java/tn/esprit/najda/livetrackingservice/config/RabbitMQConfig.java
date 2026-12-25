@@ -27,6 +27,12 @@ public class RabbitMQConfig {
     @Value("${tracking.rabbitmq.queue.dispatch-assigned}")
     private String dispatchAssignedQueueName;
 
+    @Value("${tracking.rabbitmq.queue.transport-started}")
+    private String transportStartedQueueName;
+
+    @Value("${tracking.rabbitmq.routing-key.transport-started}")
+    private String transportStartedKey;
+
     @Value("${tracking.rabbitmq.queue.dispatch-ended}")
     private String dispatchEndedQueueName;
 
@@ -66,6 +72,18 @@ public class RabbitMQConfig {
     @Bean
     public Queue dispatchAssignedQueue() {
         return QueueBuilder.durable(dispatchAssignedQueueName).build();
+    }
+
+    @Bean
+    public Queue transportStartedQueue() {
+        return QueueBuilder.durable(transportStartedQueueName).build();
+    }
+
+    @Bean
+    public Binding transportStartedBinding(Queue transportStartedQueue, TopicExchange dispatchExchange) {
+        return BindingBuilder.bind(transportStartedQueue)
+                .to(dispatchExchange)
+                .with(transportStartedKey);
     }
 
     @Bean

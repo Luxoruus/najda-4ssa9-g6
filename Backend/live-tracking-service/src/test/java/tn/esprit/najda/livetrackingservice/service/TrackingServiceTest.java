@@ -15,6 +15,8 @@ import tn.esprit.najda.livetrackingservice.dto.UpdateAmbulanceLocationRequest;
 import tn.esprit.najda.livetrackingservice.messaging.TrackingEventPublisher;
 import tn.esprit.najda.livetrackingservice.model.AmbulanceTracker;
 import tn.esprit.najda.livetrackingservice.model.Location;
+import tn.esprit.najda.livetrackingservice.model.Route;
+import tn.esprit.najda.livetrackingservice.model.TargetType;
 import tn.esprit.najda.livetrackingservice.repository.AmbulanceTrackerRepository;
 import tn.esprit.najda.livetrackingservice.repository.LocationHistoryRepository;
 import tn.esprit.najda.livetrackingservice.repository.PatientTrackerRepository;
@@ -24,8 +26,11 @@ import java.time.Instant;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -120,5 +125,99 @@ class TrackingServiceTest {
         ArgumentCaptor<TrackingUpdateMessage> wsCaptor = ArgumentCaptor.forClass(TrackingUpdateMessage.class);
         verify(webSocketHandler).broadcastUpdate(wsCaptor.capture());
         assertEquals("ETA_UPDATED", wsCaptor.getValue().messageType());
+    }
+
+    @Test
+    void startHospitalTransport_retargetsResetsArrivalAndPublishesEta() {
+        AmbulanceTracker existing = patientLegTracker();
+        existing.updateLocation(Location.builder().latitude(36.8442).longitude(10.3208).build());
+        existing.setArrivalNotified(true);
+        Location hospital = Location.builder().latitude(36.8065).longitude(10.1815).build();
+
+        when(ambulanceTrackerRepository.findById("1")).thenReturn(Optional.of(existing));
+        when(ambulanceTrackerRepository.save(any(AmbulanceTracker.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        when(routeCalculationService.generateRoute(any(), eq(hospital), eq("3"), eq("1")))
+                .thenReturn(Route.builder().routeId("r-2").estimatedTimeInSeconds(600).build());
+
+        trackingService.startHospitalTransport("1", "7", "3", "2", hospital);
+
+        assertEquals(TargetType.HOSPITAL, existing.getTargetType());
+        assertEquals("2", existing.getDestinationId());
+        assertEquals("2", existing.getHospitalId());
+        assertEquals(hospital, existing.getDestinationLocation());
+        assertFalse(existing.isArrivalNotified());
+        assertEquals("r-2", existing.getCurrentRouteId());
+        assertEquals(600, existing.getLastEstimatedEtaSeconds());
+        verify(eventPublisher).publishEtaUpdated(existing);
+        verify(webSocketHandler).broadcastUpdate(any(TrackingUpdateMessage.class));
+    }
+
+    @Test
+    void startHospitalTransport_withoutPositionOrCoordinates_dropsPatientDestination() {
+        AmbulanceTracker existing = patientLegTracker();
+        when(ambulanceTrackerRepository.findById("1")).thenReturn(Optional.of(existing));
+        when(ambulanceTrackerRepository.save(any(AmbulanceTracker.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        trackingService.startHospitalTransport("1", "7", "3", "2", null);
+
+        assertNull(existing.getDestinationLocation());
+        assertNull(existing.getLastEstimatedEtaSeconds());
+        verifyNoInteractions(routeCalculationService);
+    }
+
+    @Test
+    void startMissionTracking_setsPatientLeg() {
+        when(ambulanceTrackerRepository.findById("1")).thenReturn(Optional.empty());
+        when(ambulanceTrackerRepository.save(any(AmbulanceTracker.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        AmbulanceTracker tracker = trackingService.startMissionTracking(
+                "1", "3", "7", "42", "2", null, null);
+
+        assertEquals(TargetType.PATIENT, tracker.getTargetType());
+    }
+
+    @Test
+    void startSimulatedTracking_preservesActiveMissionIds() {
+        AmbulanceTracker existing = patientLegTracker();
+        existing.setTargetType(TargetType.HOSPITAL);
+        existing.setDestinationId("2");
+        when(ambulanceTrackerRepository.findById("1")).thenReturn(Optional.of(existing));
+        when(ambulanceTrackerRepository.save(any(AmbulanceTracker.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        AmbulanceTracker tracker = trackingService.startSimulatedTracking("1", null, null, null, null);
+
+        assertEquals("3", tracker.getActiveIncidentId());
+        assertEquals("7", tracker.getActiveDispatchId());
+        assertEquals("2", tracker.getHospitalId());
+        assertEquals("2", tracker.getDestinationId());
+        assertEquals(TargetType.HOSPITAL, tracker.getTargetType());
+    }
+
+    @Test
+    void getAmbulanceLocation_withoutGpsFix_returnsNullCoordinates() {
+        when(ambulanceTrackerRepository.findById("1")).thenReturn(Optional.of(patientLegTracker()));
+
+        AmbulanceLocationResponse response = trackingService.getAmbulanceLocation("1");
+
+        assertNull(response.latitude());
+        assertNull(response.longitude());
+        assertEquals("7", response.activeDispatchId());
+    }
+
+    private AmbulanceTracker patientLegTracker() {
+        return AmbulanceTracker.builder()
+                .ambulanceId("1")
+                .activeIncidentId("3")
+                .activeDispatchId("7")
+                .hospitalId("2")
+                .destinationId("42")
+                .destinationLocation(Location.builder().latitude(36.8442).longitude(10.3208).build())
+                .targetType(TargetType.PATIENT)
+                .trackingActive(true)
+                .build();
     }
 }

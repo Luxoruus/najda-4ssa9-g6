@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import tn.esprit.najda.livetrackingservice.messaging.event.AmbulanceAssignedEvent;
 import tn.esprit.najda.livetrackingservice.messaging.event.DispatchEndedEvent;
 import tn.esprit.najda.livetrackingservice.messaging.event.IncidentEndedEvent;
+import tn.esprit.najda.livetrackingservice.messaging.event.PatientTransportStartedEvent;
 import tn.esprit.najda.livetrackingservice.model.AmbulanceTracker;
 import tn.esprit.najda.livetrackingservice.model.Location;
 import tn.esprit.najda.livetrackingservice.model.ProcessedEvent;
@@ -56,6 +57,32 @@ public class TrackingEventListener {
         markProcessed(event.eventId(), event.eventType() != null ? event.eventType() : "AmbulanceAssigned");
         log.info("Started live tracking for ambulance={} incident={} dispatch={} initialEta={}s",
                 event.ambulanceId(), event.incidentId(), event.dispatchId(), tracker.getLastEstimatedEtaSeconds());
+    }
+
+    @RabbitListener(queues = "${tracking.rabbitmq.queue.transport-started}")
+    public void onPatientTransportStarted(PatientTransportStartedEvent event) {
+        String type = event.eventType() != null ? event.eventType() : "PatientTransportStarted";
+        if (isDuplicate(event.eventId(), type)) {
+            return;
+        }
+
+        if ((event.ambulanceId() == null || event.ambulanceId().isBlank())
+                && (event.dispatchId() == null || event.dispatchId().isBlank())) {
+            log.warn("Ignoring {} event {} with no ambulanceId or dispatchId", type, event.eventId());
+            return;
+        }
+
+        trackingService.startHospitalTransport(
+                event.ambulanceId(),
+                event.dispatchId(),
+                event.incidentId(),
+                event.hospitalId(),
+                toLocation(event.destinationLatitude(), event.destinationLongitude(), event.occurredAt())
+        );
+
+        markProcessed(event.eventId(), type);
+        log.info("Hospital leg started for ambulance={} dispatch={} hospital={}",
+                event.ambulanceId(), event.dispatchId(), event.hospitalId());
     }
 
     @RabbitListener(queues = "${tracking.rabbitmq.queue.dispatch-ended}")

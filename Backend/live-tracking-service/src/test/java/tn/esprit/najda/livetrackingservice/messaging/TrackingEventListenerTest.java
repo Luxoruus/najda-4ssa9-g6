@@ -2,11 +2,14 @@ package tn.esprit.najda.livetrackingservice.messaging;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tn.esprit.najda.livetrackingservice.messaging.event.AmbulanceAssignedEvent;
 import tn.esprit.najda.livetrackingservice.messaging.event.IncidentEndedEvent;
+import tn.esprit.najda.livetrackingservice.messaging.event.PatientTransportStartedEvent;
+import tn.esprit.najda.livetrackingservice.model.Location;
 import tn.esprit.najda.livetrackingservice.model.AmbulanceTracker;
 import tn.esprit.najda.livetrackingservice.model.ProcessedEvent;
 import tn.esprit.najda.livetrackingservice.repository.ProcessedEventRepository;
@@ -14,7 +17,9 @@ import tn.esprit.najda.livetrackingservice.service.TrackingService;
 
 import java.time.Instant;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -81,5 +86,23 @@ class TrackingEventListenerTest {
 
         verify(trackingService).stopMissionTrackingByIncident("inc-1");
         verify(processedEventRepository).save(any(ProcessedEvent.class));
+    }
+
+    @Test
+    void onPatientTransportStarted_retargetsOnceAndMarksProcessed() {
+        PatientTransportStartedEvent event = new PatientTransportStartedEvent(
+                "evt-t1", "PatientTransportStarted", "7", "3", "1", "2", 36.80, 10.18, Instant.now()
+        );
+        when(processedEventRepository.existsById("evt-t1")).thenReturn(false, true);
+
+        listener.onPatientTransportStarted(event);
+        listener.onPatientTransportStarted(event);
+
+        ArgumentCaptor<Location> hospital = ArgumentCaptor.forClass(Location.class);
+        verify(trackingService, times(1))
+                .startHospitalTransport(eq("1"), eq("7"), eq("3"), eq("2"), hospital.capture());
+        assertEquals(36.80, hospital.getValue().getLatitude());
+        assertEquals(10.18, hospital.getValue().getLongitude());
+        verify(processedEventRepository, times(1)).save(any(ProcessedEvent.class));
     }
 }
