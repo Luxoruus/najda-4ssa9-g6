@@ -68,7 +68,13 @@ Branches : `main` (stable), `develop` (intégration), `feature/<service>` (une p
 | Composant | État |
 |---|---|
 | Eureka Server | ✅ |
-| Health Monitoring Service | ✅ CRUD, détection, RabbitMQ, Actuator, Swagger, Dockerfile — [README](Backend/health-monitoring-service/README.md) |
-| Autres microservices | en cours |
-| API Gateway, Config Server, Keycloak, Notification | à faire |
-| docker-compose, Frontend Angular | à faire |
+| Health Monitoring Service | ✅ CRUD, détection, RabbitMQ, Actuator, Swagger, Dockerfile, sécurité Keycloak, tests unitaires de détection — [README](Backend/health-monitoring-service/README.md) |
+| Emergency (Incident), Hospital, Ambulance & Dispatch, Live Tracking | ✅ poussés sur leurs branches `feature/<service>` |
+| Patient Service | en cours |
+| Notification Service | ✅ |
+| API Gateway | ✅ routes Eureka (`lb://`), CORS, vérification du jeton JWT |
+| Keycloak | ✅ realm `najda`, 6 rôles, comptes de test, comptes de service (montres, service Hôpital) — [README](Backend/keycloak/README.md) |
+| docker-compose | ✅ toute la plateforme (`docker compose --profile apps up -d --build`) |
+| Frontend Angular | ✅ un espace par rôle, connexion Keycloak |
+| Config Server | à faire |
+| Intégration de toutes les branches | en cours |

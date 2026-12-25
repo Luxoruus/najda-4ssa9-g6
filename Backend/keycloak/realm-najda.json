@@ -106,6 +106,18 @@
       "serviceAccountsEnabled": true
     },
     {
+      "clientId": "najda-hospital-service",
+      "name": "Najda - service Hôpital (appels automatiques vers Health Monitoring)",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "najda-hospital-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    },
+    {
       "clientId": "najda-postman",
       "name": "Najda - tests Postman (développement uniquement)",
       "enabled": true,
@@ -265,6 +277,15 @@
       "serviceAccountClientId": "najda-device",
       "realmRoles": [
         "DEVICE",
+        "default-roles-najda"
+      ]
+    },
+    {
+      "username": "service-account-najda-hospital-service",
+      "enabled": true,
+      "serviceAccountClientId": "najda-hospital-service",
+      "realmRoles": [
+        "HOSPITAL",
         "default-roles-najda"
       ]
     }
