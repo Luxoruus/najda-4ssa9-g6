@@ -179,6 +179,27 @@ export interface ManualDispatchRequest {
   hospitalId?: number | null;
 }
 
+export interface LiveTrackingLocationRequest {
+  latitude: number;
+  longitude: number;
+  speed?: number;
+  heading?: number;
+}
+
+export interface LiveTrackingLocationResponse {
+  ambulanceId: string;
+  latitude: number;
+  longitude: number;
+  speed: number;
+  heading: number;
+  destinationId: string | null;
+  activeIncidentId: string | null;
+  activeDispatchId: string | null;
+  estimatedEtaSeconds: number | null;
+  trackingActive: boolean;
+  lastUpdatedAt: string;
+}
+
 export interface DispatchStats {
   totalAmbulances: number;
   availableAmbulances: number;

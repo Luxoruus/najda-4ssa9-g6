@@ -14,6 +14,8 @@ import {
   Dispatch,
   DispatchStats,
   DispatchStatus,
+  LiveTrackingLocationRequest,
+  LiveTrackingLocationResponse,
   ManualDispatchRequest,
   NearestAmbulance,
 } from './dispatch.models';
@@ -66,6 +68,21 @@ export class DispatchApi {
 
   updateAmbulanceLocation(id: number, latitude: number, longitude: number): Observable<Ambulance> {
     return this.http.patch<Ambulance>(`${this.base}/ambulances/${id}/location`, { latitude, longitude });
+  }
+
+  /**
+   * Envoie la position GPS vers Live Tracking Service (PUT /api/v1/tracking/ambulances/{id}/location).
+   * Live Tracking met à jour la carte WebSocket, recalcule l'ETA et publie PositionUpdated sur RabbitMQ,
+   * que Ambulance & Dispatch consomme ensuite pour synchroniser lastPosition dans PostGIS.
+   */
+  updateLiveTrackingLocation(
+    id: number,
+    payload: LiveTrackingLocationRequest,
+  ): Observable<LiveTrackingLocationResponse> {
+    return this.http.put<LiveTrackingLocationResponse>(
+      `${this.base}/tracking/ambulances/${id}/location`,
+      payload,
+    );
   }
 
   deleteAmbulance(id: number): Observable<void> {

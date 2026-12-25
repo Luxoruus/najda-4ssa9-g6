@@ -213,9 +213,9 @@ export class ParamedicMission {
     }
     const { latitude, longitude } = this.gpsForm.getRawValue();
     this.busy.set(true);
-    this.api.updateAmbulanceLocation(m.ambulance.id, latitude, longitude).subscribe({
+    this.api.updateLiveTrackingLocation(m.ambulance.id, { latitude, longitude }).subscribe({
       next: () => {
-        this.notify.success('Position GPS mise à jour et ETA recalculé');
+        this.notify.success('Position GPS envoyée à Live Tracking et ETA recalculé');
         this.busy.set(false);
         this.reload$.next();
       },
