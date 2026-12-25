@@ -1,5 +1,5 @@
 package com.najda.ambulancedispatch.controller;
-
+import com.najda.ambulancedispatch.security.PatientAccess;
 import com.najda.ambulancedispatch.dto.*;
 import com.najda.ambulancedispatch.entity.DispatchStatus;
 import com.najda.ambulancedispatch.service.DispatchService;
@@ -19,6 +19,7 @@ import java.util.List;
 public class DispatchController {
 
     private final DispatchService dispatchService;
+    private final PatientAccess patientAccess;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -56,15 +57,16 @@ public class DispatchController {
     @GetMapping("/patient/{patientId}")
     @Operation(summary = "Toutes les missions d'un patient donné (Patient au centre)")
     public List<DispatchResponse> getByPatient(@PathVariable Long patientId) {
+        patientAccess.check(patientId);
         return dispatchService.findByPatientId(patientId);
     }
 
     @GetMapping("/patient/{patientId}/active")
     @Operation(summary = "Mission active en cours pour un patient donné")
     public DispatchResponse getActiveByPatient(@PathVariable Long patientId) {
+        patientAccess.check(patientId);
         return dispatchService.findActiveByPatientId(patientId);
     }
-
     @GetMapping("/stats")
     @Operation(summary = "Statistiques de la flotte et des interventions")
     public DispatchStatsResponse getStats() {

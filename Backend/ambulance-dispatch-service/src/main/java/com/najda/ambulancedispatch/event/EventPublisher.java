@@ -44,11 +44,12 @@ public class EventPublisher {
                 || "PatientDelivered".equals(eventType)
                 || dispatch.getStatus() == DispatchStatus.TRANSPORTING
                 || dispatch.getStatus() == DispatchStatus.AT_HOSPITAL;
-        Double destinationLat = toHospital && dispatch.getHospitalLat() != null
-                ? dispatch.getHospitalLat()
+        boolean hasHospitalCoords = dispatch.getHospitalLat() != null && dispatch.getHospitalLng() != null;
+        Double destinationLat = toHospital
+                ? (hasHospitalCoords ? dispatch.getHospitalLat() : null)
                 : dispatch.getPickupLat();
-        Double destinationLng = toHospital && dispatch.getHospitalLng() != null
-                ? dispatch.getHospitalLng()
+        Double destinationLng = toHospital
+                ? (hasHospitalCoords ? dispatch.getHospitalLng() : null)
                 : dispatch.getPickupLng();
         String reason = dispatch.getCancelReason() != null ? dispatch.getCancelReason() : message;
 

@@ -6,7 +6,11 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
-@FeignClient(name = "patient-service", url = "${najda.services.patient-url:}")
+@FeignClient(
+        name = "patient-service",
+        url = "${najda.services.patient-url:}",
+        configuration = PatientFeignConfig.class
+)
 public interface PatientClient {
 
     @GetMapping("/api/patients/{id}")

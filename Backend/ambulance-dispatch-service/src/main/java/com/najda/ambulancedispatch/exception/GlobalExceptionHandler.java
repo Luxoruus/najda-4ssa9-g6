@@ -63,4 +63,9 @@ public class GlobalExceptionHandler {
         pd.setTitle(title);
         return pd;
     }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ProblemDetail handleForbidden(ForbiddenException ex) {
+        return problem(HttpStatus.FORBIDDEN, "Forbidden", ex.getMessage());
+    }
 }
