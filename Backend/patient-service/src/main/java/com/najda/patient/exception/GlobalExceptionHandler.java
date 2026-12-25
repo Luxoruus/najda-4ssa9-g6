@@ -25,6 +25,12 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "Ressource introuvable", ex.getMessage());
     }
 
+    // 403 : une famille ou une personne âgée demande un autre patient que le sien
+    @ExceptionHandler(ForbiddenException.class)
+    public ProblemDetail handleForbidden(ForbiddenException ex) {
+        return problem(HttpStatus.FORBIDDEN, "Accès refusé", ex.getMessage());
+    }
+
     // 409 : id ou email déjà utilisé
     @ExceptionHandler(ConflictException.class)
     public ProblemDetail handleConflict(ConflictException ex) {

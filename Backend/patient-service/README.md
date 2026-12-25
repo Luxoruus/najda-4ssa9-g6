@@ -6,7 +6,7 @@ Ce microservice est le référentiel des personnes suivies par Najda : comptes u
 
 ## Technologies
 
-Spring Boot 4.1.2 · Spring Data JPA (Hibernate) · MySQL · Bean Validation · Eureka Client · Spring Boot Actuator · springdoc-openapi (Swagger) · BCrypt (spring-security-crypto) · Docker
+Spring Boot 4.1.2 · Spring Data JPA (Hibernate) · MySQL · Bean Validation · Eureka Client · Spring Boot Actuator · springdoc-openapi (Swagger) · Spring Security OAuth2 Resource Server (jetons Keycloak) · BCrypt (spring-security-crypto) · Docker
 
 ## Pourquoi MySQL
 
@@ -46,7 +46,7 @@ Documentation interactive : **http://localhost:8081/swagger-ui.html**
 | GET | `/api/users?role=` | Lister les comptes (filtre facultatif par rôle) | 200, 400 |
 | GET · PUT · DELETE | `/api/users/{id}` | Consulter, modifier, supprimer | 200, 204, 400, 404, 409 |
 
-Erreurs gérées par un `GlobalExceptionHandler` au format `ProblemDetail` : 400 (données invalides), 404 (introuvable), 409 (conflit), 503 (MySQL indisponible).
+Erreurs gérées par un `GlobalExceptionHandler` au format `ProblemDetail` : 400 (données invalides), 403 (autre patient que le sien), 404 (introuvable), 409 (conflit), 503 (MySQL indisponible). Sans jeton : 401 (voir Sécurité).
 
 ## Utilisé par les autres services
 
@@ -70,17 +70,44 @@ Au démarrage, si la base est vide, le service crée les patients attendus par l
 Comptes correspondants : `mongi.sghari@najda.test` et `fatma.belhaj@najda.test`, mot de passe `najda2026`.
 Contacts d'urgence : Nour Sghari (fille) pour le patient 1, Sami Belhaj (fils) pour le patient 2.
 
-## Sécurité
+## Sécurité (Keycloak)
 
-La Gateway vérifie le jeton Keycloak de chaque requête `/api/**` avant de la router vers ce service.
-Health Monitoring transmet le jeton de l'utilisateur quand il appelle ce service (OpenFeign).
+Le service est un **OAuth2 Resource Server**, comme la Gateway et Health Monitoring (`security/SecurityConfig`) :
+il vérifie le jeton JWT Keycloak de chaque requête (signature, expiration, émetteur `http://localhost:8180/realms/najda`),
+puis les rôles du claim `realm_access.roles`. La Gateway vérifie déjà le jeton ; le service le revérifie pour
+contrôler les rôles et rester protégé si on l'appelle directement sur le port 8081.
+
+| Requête | Rôles autorisés |
+|---|---|
+| `GET /api/patients/{id}`, `/medical-record`, `/emergency-contacts` | `ELDER`, `FAMILY`, `OPERATOR`, `PARAMEDIC`, `HOSPITAL`, `ADMIN` |
+| `GET /api/patients`, `GET /api/patients/search` | `OPERATOR`, `PARAMEDIC`, `HOSPITAL`, `ADMIN` |
+| `POST`, `PUT`, `DELETE` sur `/api/patients/**` | `ADMIN` |
+| `/api/users/**` (comptes) | `ADMIN` |
+| `/actuator/health`, `/actuator/info`, Swagger | sans jeton |
+
+- **Confidentialité** : une famille (`FAMILY`) ou une personne âgée (`ELDER`) ne voit que **son** patient, celui de
+  l'attribut Keycloak `patient_id` (`security/PatientAccess`, même règle que Health Monitoring). Autre patient : **403**.
+- Sans jeton ou jeton invalide : **401**. Rôle insuffisant : **403**.
+- Swagger UI : bouton **Authorize**, coller un jeton obtenu avec le client `najda-postman` (voir `Backend/keycloak/README.md`).
+- `najda.security.enabled=false` ouvre tout (travail sans Keycloak). Pour le faire sur son poste sans toucher au code :
+  créer `config/application.properties` (à côté du `pom.xml`, ignoré par Git) avec cette ligne.
+
+**Appels des autres services** : l'appelant doit transmettre le jeton de l'utilisateur (intercepteur Feign
+`bearerTokenRelay` de Health Monitoring). Un appel sans jeton, par exemple depuis un listener RabbitMQ où aucun
+utilisateur n'est connecté, reçoit 401 : Incident et Dispatch passent alors sur leur repli (patient non résolu).
+
+**docker-compose** : en décommentant le bloc `patient-service`, utiliser `<<: [*spring-common, *keycloak-jwt]`
+pour que les clés publiques soient lues sur `keycloak:8180`.
 
 ## Tests
 
-16 tests unitaires (JUnit 5 + Mockito) sur `PatientService`, `DossierMedicalService` et `ContactUrgenceService` : règle `Patient.id = User.id`, refus des doublons, suppression en cascade, appartenance d'un contact à son patient. Les repositories sont simulés, aucune base n'est nécessaire :
+30 tests sans base de données ni Keycloak :
+
+- 16 tests unitaires (JUnit 5 + Mockito) sur `PatientService`, `DossierMedicalService` et `ContactUrgenceService` : règle `Patient.id = User.id`, refus des doublons, suppression en cascade, appartenance d'un contact à son patient (repositories simulés) ;
+- 14 tests de sécurité (`SecurityRulesTest`, faux jetons Keycloak avec `spring-security-test`) : 401 sans jeton, 403 pour une famille qui demande un autre patient, liste réservée au personnel, modifications réservées à l'administrateur, conversion des rôles Keycloak.
 
 ```
-mvnw test -Dtest=*ServiceTest
+mvnw test -Dtest=*ServiceTest,SecurityRulesTest
 ```
 
 (`PatientServiceApplicationTests` démarre l'application complète et demande MySQL.)
@@ -98,6 +125,7 @@ mvnw test -Dtest=*ServiceTest
    ```
    (arrêter d'abord un MySQL local s'il occupe déjà le port 3306).
 2. Lancer `Backend/eureka-server` (port 8761).
-3. Lancer `PatientServiceApplication` (port 8081). Les tables sont créées automatiquement.
+3. Keycloak : `cd Backend` puis `docker compose up -d keycloak` (port 8180). Sans Keycloak, mettre `najda.security.enabled=false` (voir Sécurité).
+4. Lancer `PatientServiceApplication` (port 8081). Les tables sont créées automatiquement.
 
 Image Docker : `docker build -t najda/patient-service .`
