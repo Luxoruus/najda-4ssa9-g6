@@ -7,6 +7,7 @@ import { AuthService } from './core/auth/auth.service';
 import { roleGuard } from './core/auth/role.guard';
 import { NoAccess } from './core/auth/no-access';
 import { ADMIN_MONITORING_ROUTES, FAMILY_ROUTES } from './features/health-monitoring/health-monitoring.routes';
+import { ADMIN_PATIENT_ROUTES, FAMILY_PATIENT_ROUTES, OPERATOR_PATIENT_ROUTES } from './features/patient/patient.routes';
 import { OPERATOR_ROUTES } from './features/emergency-incident/emergency-incident.routes';
 import { FAMILY_NOTIFICATION_ROUTES, OPERATOR_NOTIFICATION_ROUTES } from './features/notifications/notifications.routes';
 import {
@@ -14,11 +15,6 @@ import {
   OPERATOR_DISPATCH_ROUTES,
   PARAMEDIC_ROUTES,
 } from './features/ambulance-dispatch/ambulance-dispatch.routes';
-import {
-  ADMIN_PATIENT_ROUTES,
-  FAMILY_PATIENT_ROUTES,
-  OPERATOR_PATIENT_ROUTES,
-} from './features/patient/patient.routes';
 
 /**
  * Un espace par rôle (ELDER, FAMILY, OPERATOR, PARAMEDIC, HOSPITAL, ADMIN).
