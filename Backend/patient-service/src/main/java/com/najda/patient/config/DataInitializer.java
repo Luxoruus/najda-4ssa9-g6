@@ -1,7 +1,9 @@
 package com.najda.patient.config;
 
+import com.najda.patient.entity.ContactUrgence;
 import com.najda.patient.entity.DossierMedical;
 import com.najda.patient.entity.Patient;
+import com.najda.patient.repository.ContactUrgenceRepository;
 import com.najda.patient.repository.DossierMedicalRepository;
 import com.najda.patient.repository.PatientRepository;
 import com.najda.patient.repository.UserRepository;
@@ -32,15 +34,18 @@ public class DataInitializer implements CommandLineRunner {
     private final UserRepository userRepository;
     private final PatientRepository patientRepository;
     private final DossierMedicalRepository dossierMedicalRepository;
+    private final ContactUrgenceRepository contactUrgenceRepository;
     private final PasswordEncoder passwordEncoder;
     private final JdbcTemplate jdbcTemplate;
 
     public DataInitializer(UserRepository userRepository, PatientRepository patientRepository,
                            DossierMedicalRepository dossierMedicalRepository,
+                           ContactUrgenceRepository contactUrgenceRepository,
                            PasswordEncoder passwordEncoder, JdbcTemplate jdbcTemplate) {
         this.userRepository = userRepository;
         this.patientRepository = patientRepository;
         this.dossierMedicalRepository = dossierMedicalRepository;
+        this.contactUrgenceRepository = contactUrgenceRepository;
         this.passwordEncoder = passwordEncoder;
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -59,9 +64,9 @@ public class DataInitializer implements CommandLineRunner {
         jdbcTemplate.update(insertUser, 1L, "mongi.sghari@najda.test", motDePasse, "PATIENT");
         jdbcTemplate.update(insertUser, 2L, "fatma.belhaj@najda.test", motDePasse, "PATIENT");
 
-        patientRepository.save(new Patient(1L, "Sghari", "Mongi", LocalDate.of(1944, 3, 12),
+        Patient mongi = patientRepository.save(new Patient(1L, "Sghari", "Mongi", LocalDate.of(1944, 3, 12),
                 "+21698111222", "22 Avenue Jugurtha, Mutuelleville, Tunis"));
-        patientRepository.save(new Patient(2L, "Belhaj", "Fatma", LocalDate.of(1947, 9, 5),
+        Patient fatma = patientRepository.save(new Patient(2L, "Belhaj", "Fatma", LocalDate.of(1947, 9, 5),
                 "+21697333444", "Rue Ibn Khaldoun, El Mourouj"));
 
         DossierMedical dossier1 = new DossierMedical(1L);
@@ -76,6 +81,9 @@ public class DataInitializer implements CommandLineRunner {
         dossier2.setAntecedents("Ostéoporose");
         dossier2.setTraitements("Calcium et vitamine D");
         dossierMedicalRepository.save(dossier2);
+
+        contactUrgenceRepository.save(new ContactUrgence(mongi, "Nour Sghari", "+21655123456", "Fille"));
+        contactUrgenceRepository.save(new ContactUrgence(fatma, "Sami Belhaj", "+21622987654", "Fils"));
 
         log.info("Données de démonstration créées : patients 1 (Mongi Sghari) et 2 (Fatma Belhaj)");
     }

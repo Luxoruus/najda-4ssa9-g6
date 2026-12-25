@@ -2,7 +2,7 @@
 
 **Responsable :** Nour Sghari · **Port :** 8081 · **Base :** MySQL · **Nom dans Eureka :** `PATIENT-SERVICE`
 
-Ce microservice est le référentiel des personnes suivies par Najda : comptes utilisateurs, fiche d'identité du patient et dossier médical. Les autres services ne conservent que l'identifiant du patient (`patientId`) et interrogent ce service par son API, sans base partagée.
+Ce microservice est le référentiel des personnes suivies par Najda : comptes utilisateurs, fiche d'identité du patient, dossier médical et contacts d'urgence. Les autres services ne conservent que l'identifiant du patient (`patientId`) et interrogent ce service par son API, sans base partagée.
 
 ## Technologies
 
@@ -19,12 +19,13 @@ Données structurées et liées entre elles (compte → fiche → dossier médic
 | `users` | Compte commun : email unique, mot de passe haché (BCrypt), rôle `PATIENT` / `AMBULANCIER` / `AIDE`. Id auto-incrémenté. |
 | `patients` | Fiche du patient : nom, prénom, date de naissance, téléphone, adresse. **Id = id du compte `User`** (fourni à la création, pas d'auto-incrément). |
 | `dossiers_medicaux` | Dossier médical : groupe sanguin, allergies, antécédents, traitements. **Id = id du patient**, au plus un dossier par patient. |
+| `contacts_urgence` | Proches à prévenir : nom, téléphone, lien (fils, fille, épouse…). Plusieurs par patient, clé étrangère `patient_id`. |
 
 Règles de cohérence :
 
 - une fiche patient ne se crée que pour un compte existant de rôle `PATIENT` (sinon 400) ;
 - un compte qui possède une fiche ne peut être ni supprimé ni changer de rôle (409) ;
-- supprimer une fiche patient supprime aussi son dossier médical.
+- supprimer une fiche patient supprime aussi son dossier médical et ses contacts d'urgence.
 
 ## API REST
 
@@ -39,6 +40,8 @@ Documentation interactive : **http://localhost:8081/swagger-ui.html**
 | GET | `/api/patients/{id}/medical-record` | Consulter le dossier médical | 200, 404 |
 | PUT | `/api/patients/{id}/medical-record` | Créer ou remplacer le dossier médical | 201, 200, 400, 404 |
 | DELETE | `/api/patients/{id}/medical-record` | Supprimer le dossier médical | 204, 404 |
+| GET · POST | `/api/patients/{id}/emergency-contacts` | Lister, ajouter un contact d'urgence | 200, 201, 400, 404 |
+| GET · PUT · DELETE | `/api/patients/{id}/emergency-contacts/{contactId}` | Consulter, modifier, supprimer un contact | 200, 204, 400, 404 |
 | POST | `/api/users` | Créer un compte | 201, 400, 409 |
 | GET | `/api/users?role=` | Lister les comptes (filtre facultatif par rôle) | 200, 400 |
 | GET · PUT · DELETE | `/api/users/{id}` | Consulter, modifier, supprimer | 200, 204, 400, 404, 409 |
@@ -65,11 +68,22 @@ Au démarrage, si la base est vide, le service crée les patients attendus par l
 | 2 | Fatma Belhaj | A+, ostéoporose | missions de Dispatch |
 
 Comptes correspondants : `mongi.sghari@najda.test` et `fatma.belhaj@najda.test`, mot de passe `najda2026`.
+Contacts d'urgence : Nour Sghari (fille) pour le patient 1, Sami Belhaj (fils) pour le patient 2.
 
 ## Sécurité
 
 La Gateway vérifie le jeton Keycloak de chaque requête `/api/**` avant de la router vers ce service.
 Health Monitoring transmet le jeton de l'utilisateur quand il appelle ce service (OpenFeign).
+
+## Tests
+
+16 tests unitaires (JUnit 5 + Mockito) sur `PatientService`, `DossierMedicalService` et `ContactUrgenceService` : règle `Patient.id = User.id`, refus des doublons, suppression en cascade, appartenance d'un contact à son patient. Les repositories sont simulés, aucune base n'est nécessaire :
+
+```
+mvnw test -Dtest=*ServiceTest
+```
+
+(`PatientServiceApplicationTests` démarre l'application complète et demande MySQL.)
 
 ## Observabilité (Spring Boot Actuator)
 

@@ -9,6 +9,7 @@ import com.najda.patient.entity.User;
 import com.najda.patient.exception.BadRequestException;
 import com.najda.patient.exception.ConflictException;
 import com.najda.patient.exception.ResourceNotFoundException;
+import com.najda.patient.repository.ContactUrgenceRepository;
 import com.najda.patient.repository.DossierMedicalRepository;
 import com.najda.patient.repository.PatientRepository;
 import com.najda.patient.repository.UserRepository;
@@ -24,13 +25,16 @@ public class PatientService {
     private final PatientRepository patientRepository;
     private final UserRepository userRepository;
     private final DossierMedicalRepository dossierMedicalRepository;
+    private final ContactUrgenceRepository contactUrgenceRepository;
 
     // Injection par constructeur : Spring fournit les repositories automatiquement.
     public PatientService(PatientRepository patientRepository, UserRepository userRepository,
-                          DossierMedicalRepository dossierMedicalRepository) {
+                          DossierMedicalRepository dossierMedicalRepository,
+                          ContactUrgenceRepository contactUrgenceRepository) {
         this.patientRepository = patientRepository;
         this.userRepository = userRepository;
         this.dossierMedicalRepository = dossierMedicalRepository;
+        this.contactUrgenceRepository = contactUrgenceRepository;
     }
 
     public PatientResponse create(PatientCreateRequest request) {
@@ -80,7 +84,8 @@ public class PatientService {
         if (!patientRepository.existsById(id)) {
             throw new ResourceNotFoundException("Aucun patient avec l'id " + id);
         }
-        // Le dossier médical a le même id que la fiche : on le supprime avec elle.
+        // Les contacts d'urgence et le dossier médical appartiennent à la fiche : on les supprime avec elle.
+        contactUrgenceRepository.deleteByPatientId(id);
         if (dossierMedicalRepository.existsById(id)) {
             dossierMedicalRepository.deleteById(id);
         }
