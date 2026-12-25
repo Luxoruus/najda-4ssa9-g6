@@ -81,6 +81,7 @@ Les valeurs de `application.properties` peuvent être remplacées par des variab
 | `HEALTH_MONITORING_SERVICE` | `health-monitoring-service` (nom Eureka du service Health Monitoring) |
 | `HEALTH_MONITORING_URL` | vide (URL directe de Health Monitoring, pour les tests locaux sans Eureka) |
 | `VITALS_ENABLED` | `true` (mettre `false` pour couper la lecture des signes vitaux) |
+| `VITALS_AUTH_ENABLED` | `true` (mettre `false` pour travailler sans Keycloak) |
 
 La base `hospital_db` est créée si elle n'existe pas, et les tables sont créées ou mises à jour au démarrage (`ddl-auto=update`).
 
@@ -289,9 +290,11 @@ Comportement en cas d'erreur : l'ancienne valeur de `lastVitalSigns` est conserv
 
 Health Monitoring exige un jeton JWT et répond `401` sans jeton. Le service peut obtenir ce jeton auprès de Keycloak avec son compte de service (flux `client_credentials`), puis l'envoyer dans l'en-tête `Authorization: Bearer <jeton>`. Seul le client Feign de Health Monitoring est concerné.
 
+Ce réglage est activé par défaut. Pour travailler sans Keycloak, lancer le service avec `VITALS_AUTH_ENABLED=false`.
+
 | Variable | Valeur par défaut | Rôle |
 |---|---|---|
-| `VITALS_AUTH_ENABLED` | `false` | Interrupteur. `false` : aucun jeton demandé, aucun en-tête ajouté |
+| `VITALS_AUTH_ENABLED` | `true` | Interrupteur. `false` : aucun jeton demandé, aucun en-tête ajouté |
 | `KEYCLOAK_TOKEN_URL` | `http://localhost:8180/realms/najda/protocol/openid-connect/token` | Adresse d'obtention du jeton |
 | `HOSPITAL_CLIENT_ID` | `najda-hospital-service` | Identifiant du compte de service |
 | `HOSPITAL_CLIENT_SECRET` | `najda-hospital-secret` | Secret du compte de service (valeur de développement) |

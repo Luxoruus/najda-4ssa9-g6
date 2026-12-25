@@ -104,10 +104,12 @@ class HealthMonitoringFeignConfigTest {
     }
 
     @Test
-    @DisplayName("Valeurs par défaut de application.properties : désactivé, realm najda local")
-    void valeursParDefaut() {
+    @DisplayName("application.properties : VITALS_AUTH_ENABLED=false coupe le jeton, URL du realm najda local par défaut")
+    void interrupteurEtUrlParDefaut() {
         new ApplicationContextRunner()
                 .withInitializer(new ConfigDataApplicationContextInitializer())
+                // Fixé explicitement : le réglage est activé par défaut
+                .withPropertyValues("VITALS_AUTH_ENABLED=false")
                 .withBean(KeycloakTokenProvider.class)
                 .run(context -> {
                     assertThat(context).hasNotFailed();

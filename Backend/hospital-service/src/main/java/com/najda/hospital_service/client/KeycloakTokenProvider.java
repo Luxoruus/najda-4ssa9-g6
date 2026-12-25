@@ -21,7 +21,7 @@ import java.util.Optional;
  *
  * Le jeton est gardé en mémoire et redemandé seulement 30 secondes avant son expiration.
  * En cas d'échec, aucune exception ne sort : l'appel continue sans jeton.
- * Désactivé par défaut (hospital.vitals.auth.enabled=false).
+ * Activé par défaut. Désactivable avec hospital.vitals.auth.enabled=false (VITALS_AUTH_ENABLED=false).
  */
 @Slf4j
 @Component
@@ -43,7 +43,7 @@ public class KeycloakTokenProvider {
 
     @Autowired
     public KeycloakTokenProvider(
-            @Value("${hospital.vitals.auth.enabled:false}") boolean enabled,
+            @Value("${hospital.vitals.auth.enabled:true}") boolean enabled,
             @Value("${hospital.vitals.auth.token-url}") String tokenUrl,
             @Value("${hospital.vitals.auth.client-id}") String clientId,
             @Value("${hospital.vitals.auth.client-secret}") String clientSecret) {
