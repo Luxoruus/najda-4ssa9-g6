@@ -9,12 +9,14 @@ import org.springframework.web.bind.annotation.RequestParam;
  * Client REST du service Health Monitoring.
  * - name : nom du service dans Eureka ;
  * - url : facultative. Si elle est vide, l'adresse est trouvée par Eureka ;
- * - contextId : nom utilisé dans application.properties pour régler les timeouts.
+ * - contextId : nom utilisé dans application.properties pour régler les timeouts ;
+ * - configuration : ajoute le jeton Keycloak, pour ce client seulement.
  */
 @FeignClient(
         contextId = "healthMonitoringClient",
         name = "${hospital.health-monitoring.service-name}",
-        url = "${hospital.health-monitoring.url:}"
+        url = "${hospital.health-monitoring.url:}",
+        configuration = HealthMonitoringFeignConfig.class
 )
 public interface HealthMonitoringClient {
 

@@ -285,6 +285,21 @@ Comportement en cas d'erreur : l'ancienne valeur de `lastVitalSigns` est conserv
 | Service arrêté ou absent d'Eureka, timeout (connexion 1 s, lecture 2 s), réponse illisible | Un avertissement court par arrivée |
 | Mesure sans pouls ou sans SpO2 | Aucun |
 
+### Authentification auprès de Health Monitoring
+
+Health Monitoring exige un jeton JWT et répond `401` sans jeton. Le service peut obtenir ce jeton auprès de Keycloak avec son compte de service (flux `client_credentials`), puis l'envoyer dans l'en-tête `Authorization: Bearer <jeton>`. Seul le client Feign de Health Monitoring est concerné.
+
+| Variable | Valeur par défaut | Rôle |
+|---|---|---|
+| `VITALS_AUTH_ENABLED` | `false` | Interrupteur. `false` : aucun jeton demandé, aucun en-tête ajouté |
+| `KEYCLOAK_TOKEN_URL` | `http://localhost:8180/realms/najda/protocol/openid-connect/token` | Adresse d'obtention du jeton |
+| `HOSPITAL_CLIENT_ID` | `najda-hospital-service` | Identifiant du compte de service |
+| `HOSPITAL_CLIENT_SECRET` | `najda-hospital-secret` | Secret du compte de service (valeur de développement) |
+
+- **Réutilisation** : le jeton est gardé en mémoire et redemandé 30 secondes avant son expiration.
+- **Keycloak indisponible** : un seul avertissement par panne, puis l'appel continue sans jeton. Un nouvel essai a lieu à l'appel suivant.
+- **Limite** : ce réglage a été testé seulement avec un faux serveur de jetons, pas encore avec le realm `najda` de Samar.
+
 ## Données de départ
 
 Au démarrage, chaque table n'est remplie que si elle est vide.
@@ -323,10 +338,10 @@ Arrivées d'urgence de test :
 
 ### Tests unitaires
 
-Ces tests utilisent JUnit 5 et Mockito. Ils n'ont besoin ni de base de données, ni de RabbitMQ, ni de contexte Spring :
+Ces tests utilisent JUnit 5 et Mockito. Ils n'ont besoin ni de base de données, ni de RabbitMQ, ni de Keycloak (`HealthMonitoringFeignConfigTest` démarre seulement un petit contexte Spring avec Feign) :
 
 ```bash
-./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest,OutboxServiceTest,OutboxRelayTest,VitalSignsPollerTest,MedicalRecordTransferServiceTest
+./mvnw test -Dtest=DistanceCalculatorTest,BedAvailabilityServiceTest,EquipmentServiceTest,HospitalServiceTest,EmergencyArrivalServiceTest,ArrivalEventHandlerTest,OutboxServiceTest,OutboxRelayTest,VitalSignsPollerTest,MedicalRecordTransferServiceTest,KeycloakTokenProviderTest,HealthMonitoringFeignConfigTest
 ```
 
 Le test `HospitalServiceApplicationTests` démarre le contexte Spring complet et a besoin d'une base MySQL accessible : un simple `./mvnw test` échoue sans base.
