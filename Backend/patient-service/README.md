@@ -66,9 +66,10 @@ Au démarrage, si la base est vide, le service crée les patients attendus par l
 |---|---|---|---|
 | 1 | Mongi Sghari | O+, allergie à la pénicilline | comptes Keycloak `personne` et `famille` (`patient_id` = 1), missions de Dispatch |
 | 2 | Fatma Belhaj | A+, ostéoporose | missions de Dispatch |
+| 3 | Habib Trabelsi | B-, allergie à l'aspirine, diabète | arrivée de démonstration du service Hôpital |
 
-Comptes correspondants : `mongi.sghari@najda.test` et `fatma.belhaj@najda.test`, mot de passe `najda2026`.
-Contacts d'urgence : Nour Sghari (fille) pour le patient 1, Sami Belhaj (fils) pour le patient 2.
+Comptes correspondants : `mongi.sghari@najda.test`, `fatma.belhaj@najda.test` et `habib.trabelsi@najda.test`, mot de passe `najda2026`.
+Contacts d'urgence : Nour Sghari (fille) pour le patient 1, Sami Belhaj (fils) pour le patient 2, Amel Trabelsi (épouse) pour le patient 3.
 
 ## Sécurité (Keycloak)
 
@@ -101,13 +102,14 @@ pour que les clés publiques soient lues sur `keycloak:8180`.
 
 ## Tests
 
-30 tests sans base de données ni Keycloak :
+32 tests sans base de données ni Keycloak :
 
 - 16 tests unitaires (JUnit 5 + Mockito) sur `PatientService`, `DossierMedicalService` et `ContactUrgenceService` : règle `Patient.id = User.id`, refus des doublons, suppression en cascade, appartenance d'un contact à son patient (repositories simulés) ;
+- 2 tests des données de démonstration (`DataInitializer`) : patients 1 à 3 créés sur une base vide, rien ajouté sinon ;
 - 14 tests de sécurité (`SecurityRulesTest`, faux jetons Keycloak avec `spring-security-test`) : 401 sans jeton, 403 pour une famille qui demande un autre patient, liste réservée au personnel, modifications réservées à l'administrateur, conversion des rôles Keycloak.
 
 ```
-mvnw test -Dtest=*ServiceTest,SecurityRulesTest
+mvnw test -Dtest=*ServiceTest,SecurityRulesTest,DataInitializerTest
 ```
 
 (`PatientServiceApplicationTests` démarre l'application complète et demande MySQL.)
@@ -129,3 +131,16 @@ mvnw test -Dtest=*ServiceTest,SecurityRulesTest
 4. Lancer `PatientServiceApplication` (port 8081). Les tables sont créées automatiquement.
 
 Image Docker : `docker build -t najda/patient-service .`
+
+## Captures
+
+### Documentation Swagger (19 endpoints)
+![Swagger UI](../../Documentation/Captures/patient-service/01-swagger-ui.png)
+
+### /actuator/health
+Base MySQL `UP`, service `UP` (capture prise sans le serveur Eureka démarré).
+![Actuator health](../../Documentation/Captures/patient-service/02-actuator-health.png)
+
+### Dossier médical lu par Incident et Dispatch
+`GET /api/patients/1/medical-record` — **200 OK**
+![Dossier médical du patient 1](../../Documentation/Captures/patient-service/03-api-dossier-medical.png)
