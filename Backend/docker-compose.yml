@@ -262,7 +262,11 @@ services:
     depends_on:
       eureka-server:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
       mysql-hospital:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   ambulance-dispatch-service:
