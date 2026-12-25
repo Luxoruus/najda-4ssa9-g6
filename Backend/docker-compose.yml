@@ -152,16 +152,20 @@ services:
       - mongo-notification-data:/data/db
     healthcheck: *mongo-check
 
-  # A decommenter quand patient-service sera pousse (adapter le nom de la base)
-  # mysql-patient:
-  #   image: mysql:8.4
-  #   environment:
-  #     MYSQL_ROOT_PASSWORD: root
-  #     MYSQL_DATABASE: najda_patient
-  #   ports:
-  #     - "3306:3306"
-  #   volumes:
-  #     - mysql-patient-data:/var/lib/mysql
+  mysql-patient:           # Patient Service (arreter le MySQL de XAMPP s'il occupe deja le port 3306)
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: najda_patient
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-patient-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
 
   # ------------------------------------------------------------------
   # Applications (profil "apps")
@@ -230,6 +234,7 @@ services:
     environment:
       <<: [*spring-common, *keycloak-jwt]
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-incident:5432/najda_incident
+      KEYCLOAK_TOKEN_URL: http://keycloak:8180/realms/najda/protocol/openid-connect/token
     ports:
       - "8083:8083"
     depends_on:
@@ -251,6 +256,7 @@ services:
     environment:
       <<: *spring-common
       SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-hospital:3306/hospital_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      KEYCLOAK_TOKEN_URL: http://keycloak:8180/realms/najda/protocol/openid-connect/token
     ports:
       - "8084:8084"
     depends_on:
@@ -320,21 +326,24 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  # A decommenter quand patient-service sera pousse
-  # patient-service:
-  #   profiles: ["apps"]
-  #   build:
-  #     <<: *spring-build
-  #     args:
-  #       SERVICE: patient-service
-  #   environment:
-  #     <<: *spring-common
-  #     SPRING_DATASOURCE_URL: jdbc:mysql://mysql-patient:3306/najda_patient?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
-  #   ports:
-  #     - "8081:8081"
-  #   depends_on:
-  #     eureka-server:
-  #       condition: service_healthy
+  patient-service:
+    profiles: ["apps"]
+    build:
+      <<: *spring-build
+      args:
+        SERVICE: patient-service
+    environment:
+      <<: [*spring-common, *keycloak-jwt]
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-patient:3306/najda_patient?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
+    ports:
+      - "8081:8081"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      mysql-patient:
+        condition: service_healthy
 
 volumes:
   mongo-health-data:
@@ -343,4 +352,4 @@ volumes:
   postgres-dispatch-data:
   mongo-tracking-data:
   mongo-notification-data:
-  # mysql-patient-data:
+  mysql-patient-data:
