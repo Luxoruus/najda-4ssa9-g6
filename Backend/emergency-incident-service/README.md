@@ -99,6 +99,7 @@ Le service vérifie le jeton JWT transmis par la Gateway (realm `najda`) et cont
 - L'historique enregistre le nom de l'utilisateur connecté (ex. `operateur`) ; `SYSTEM` pour les actions automatiques.
 - Les événements RabbitMQ ne passent pas par HTTP et ne sont pas concernés.
 - Sans Keycloak : `najda.security.enabled=false` (déjà le cas avec le profil `h2`).
+- **Compte de service** `najda-incident-service` (flux *client credentials*, rôle OPERATOR) : son jeton est envoyé à Patient Service pour lire le dossier médical, même quand l'incident vient d'un événement RabbitMQ sans utilisateur connecté. Si Keycloak ne répond pas, l'appel part sans jeton et le fallback garde l'incident (dossier « indisponible »).
 
 ## Tester sans les autres services
 
