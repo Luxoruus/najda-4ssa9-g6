@@ -1,0 +1,285 @@
+{
+  "realm": "najda",
+  "displayName": "Najda",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "rememberMe": true,
+  "resetPasswordAllowed": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "fr"
+  ],
+  "defaultLocale": "fr",
+  "accessTokenLifespan": 900,
+  "ssoSessionIdleTimeout": 3600,
+  "ssoSessionMaxLifespan": 36000,
+  "ssoSessionIdleTimeoutRememberMe": 2592000,
+  "ssoSessionMaxLifespanRememberMe": 2592000,
+  "bruteForceProtected": true,
+  "failureFactor": 10,
+  "roles": {
+    "realm": [
+      {
+        "name": "ELDER",
+        "description": "Personne âgée suivie (bouton SOS)"
+      },
+      {
+        "name": "FAMILY",
+        "description": "Famille / aidant d'un patient"
+      },
+      {
+        "name": "OPERATOR",
+        "description": "Opérateur du centre d'urgence"
+      },
+      {
+        "name": "PARAMEDIC",
+        "description": "Ambulancier"
+      },
+      {
+        "name": "HOSPITAL",
+        "description": "Personnel hospitalier"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Administrateur de la plateforme"
+      },
+      {
+        "name": "DEVICE",
+        "description": "Montre ou capteur qui envoie des mesures"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "najda-frontend",
+      "name": "Najda - application Angular",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "http://localhost:4200",
+      "baseUrl": "/",
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "patient_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "patient_id",
+            "claim.name": "patient_id",
+            "jsonType.label": "long",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true",
+            "multivalued": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "najda-device",
+      "name": "Najda - montres et capteurs",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "secret": "najda-device-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true
+    },
+    {
+      "clientId": "najda-postman",
+      "name": "Najda - tests Postman (développement uniquement)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "patient_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "patient_id",
+            "claim.name": "patient_id",
+            "jsonType.label": "long",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true",
+            "multivalued": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "personne",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Fatma",
+      "lastName": "Ben Salah",
+      "email": "personne@najda.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "najda2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ELDER",
+        "default-roles-najda"
+      ],
+      "attributes": {
+        "patient_id": [
+          "1"
+        ]
+      }
+    },
+    {
+      "username": "famille",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Leila",
+      "lastName": "Ben Salah",
+      "email": "famille@najda.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "najda2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "FAMILY",
+        "default-roles-najda"
+      ],
+      "attributes": {
+        "patient_id": [
+          "1"
+        ]
+      }
+    },
+    {
+      "username": "operateur",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Karim",
+      "lastName": "Trabelsi",
+      "email": "operateur@najda.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "najda2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "OPERATOR",
+        "default-roles-najda"
+      ]
+    },
+    {
+      "username": "ambulancier",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sami",
+      "lastName": "Gharbi",
+      "email": "ambulancier@najda.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "najda2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "PARAMEDIC",
+        "default-roles-najda"
+      ]
+    },
+    {
+      "username": "hopital",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ines",
+      "lastName": "Jaziri",
+      "email": "hopital@najda.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "najda2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "HOSPITAL",
+        "default-roles-najda"
+      ]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Najda",
+      "email": "admin@najda.tn",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "najda2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "ADMIN",
+        "default-roles-najda"
+      ]
+    },
+    {
+      "username": "service-account-najda-device",
+      "enabled": true,
+      "serviceAccountClientId": "najda-device",
+      "realmRoles": [
+        "DEVICE",
+        "default-roles-najda"
+      ]
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"patient_id\",\"displayName\":\"Patient suivi (n°)\",\"validations\":{\"integer\":{\"min\":1}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  }
+}
