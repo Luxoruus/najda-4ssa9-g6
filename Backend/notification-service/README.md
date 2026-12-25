@@ -52,6 +52,21 @@ Les variables `{…}` sont remplacées par les champs de l'événement. `{eta}` 
 
 Toutes les routes passent par la Gateway : `http://localhost:8080/api/v1/notifications/...`
 
+## Sécurité (Keycloak)
+
+Le service vérifie le jeton JWT transmis par la Gateway (realm `najda`) et contrôle les rôles (`SecurityConfig`) :
+
+| Action | Rôles |
+|---|---|
+| Lister ses notifications, en lire une, la marquer comme lue | tous les rôles humains |
+| Notifications d'un incident (`/incident/{id}`) | OPERATOR, PARAMEDIC, HOSPITAL, ADMIN |
+| Consulter les modèles | OPERATOR, ADMIN |
+| Créer ou modifier un modèle | ADMIN |
+
+- Une famille ou une personne âgée ne voit que les messages **FAMILY** de son patient (claim `patient_id`), même si elle demande d'autres filtres ; sinon **403**.
+- Les événements RabbitMQ ne passent pas par HTTP et ne sont pas concernés.
+- Sans Keycloak : `najda.security.enabled=false` dans `application.properties`.
+
 ## Lancer
 
 ```bash
