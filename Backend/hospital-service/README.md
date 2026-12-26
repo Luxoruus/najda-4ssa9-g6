@@ -118,7 +118,7 @@ Le service est enregistré dans Eureka sous le nom `hospital-service`. Le Gatewa
 
 ## Endpoints
 
-Toutes les routes commencent par `/api/hospitals`. Les erreurs sont renvoyées dans un format JSON commun : `timestamp`, `status`, `error`, `message`, `path`, `errors`. Le champ `errors` donne le détail par champ pour les erreurs de validation.
+Toutes les routes commencent par `/api/hospitals`. Les erreurs de l'application sont renvoyées dans un format JSON commun : `timestamp`, `status`, `error`, `message`, `path`, `errors`. Le champ `errors` donne le détail par champ pour les erreurs de validation. Les `401` et `403` renvoyés par Spring Security (sécurité activée) ne suivent pas ce format : ils ont le format par défaut de Spring, sans corps JSON.
 
 Toute route qui accède à la base peut aussi renvoyer `503` si MySQL est injoignable.
 
@@ -298,7 +298,7 @@ Variables d'environnement :
 | Variable | Valeur par défaut | Rôle |
 |---|---|---|
 | `HEALTH_MONITORING_SERVICE` | `health-monitoring-service` | Nom du service dans Eureka |
-| `HEALTH_MONITORING_URL` | vide | URL directe, par exemple `http://localhost:8085`. Si elle est renseignée, Eureka n'est pas utilisé pour cet appel |
+| `HEALTH_MONITORING_URL` | vide | URL directe, par exemple `http://localhost:8082`. Si elle est renseignée, Eureka n'est pas utilisé pour cet appel |
 | `VITALS_ENABLED` | `true` | `false` désactive la tâche |
 
 Comportement en cas d'erreur : l'ancienne valeur de `lastVitalSigns` est conservée, les autres arrivées sont traitées normalement, et un nouvel essai a lieu au passage suivant.
@@ -384,7 +384,7 @@ Il faut l'exécuter avec le Collection Runner, dans l'ordre des dossiers, car ce
 4. Équipements (6 requêtes)
 5. Arrivées (12 requêtes)
 
-Soit 40 requêtes et 75 assertions. Les requêtes qui modifient des données travaillent sur un hôpital créé puis supprimé pendant le test, ou remettent l'état initial à la fin de leur dossier. La collection suppose que les données de départ sont présentes.
+Soit 40 requêtes et 75 tests. Dernière exécution complète du Runner : 75 tests réussis, 0 échec, 0 erreur, 1 itération. Les requêtes qui modifient des données travaillent sur un hôpital créé puis supprimé pendant le test, ou remettent l'état initial à la fin de leur dossier. La collection suppose que les données de départ sont présentes.
 
 ### Test avec RabbitMQ
 
@@ -409,6 +409,8 @@ Publier une seconde fois le même message (même `eventId`) ne crée pas de doub
 ## Captures
 
 Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../../Documentation/Captures/hospital-service/).
+
+![Exécution complète de la collection dans le Runner Postman : 75 tests réussis sur 75](../../Documentation/Captures/hospital-service/01-postman-runner.png)
 
 ![Refus 409 sur les lits](../../Documentation/Captures/hospital-service/02-postman-409.png)
 
@@ -437,6 +439,6 @@ Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../..
 - **Consommation RabbitMQ** : validée avec un vrai RabbitMQ 4.4.2 en local, mais avec des messages publiés à la main. Elle n'a pas encore été testée avec les vrais services Dispatch et Live Tracking.
 - L'appelant de POST /ehr n'est pas défini dans le dossier
 - **Sécurité** : éteinte par défaut tant que Dispatch n'envoie pas de jeton (voir [Sécurité](#sécurité)). Le test via le Gateway a été fait avec la sécurité désactivée.
-- **ETA de `AmbulanceAssigned`** : l'ETA reçue dans cet événement est celle de l'ambulance vers le patient, pas vers l'hôpital. Ce point est à confirmer avec Dispatch.
+- **ETA envoyée par Dispatch** : le champ `etaMinutes` des événements de Dispatch contient le temps pour atteindre le patient, pas l'hôpital. Le service l'enregistre à l'affectation (`AmbulanceAssigned`), et de nouveau si `PatientTransportStarted` la contient. Une fois l'arrivée `EN_ROUTE`, elle est remplacée par l'ETA de Live Tracking dès le premier `EtaUpdated` reçu. L'ETA vers l'hôpital n'est pas publiée par Dispatch.
 - **Suspicion clinique** : `clinicalSuspicion` reste vide, car aucun événement ne la fournit. Seules les données de test en contiennent.
-- **Dockerfile et docker-compose** : à venir.
+- **Docker** : le Dockerfile du service est fourni, et le service est inclus dans le docker-compose commun de l'équipe (branche `feature/docker-compose`). Le démarrage complet avec tous les services n'a pas encore été testé.
