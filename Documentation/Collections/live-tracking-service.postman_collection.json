@@ -1,0 +1,336 @@
+{
+  "info": {
+    "name": "Najda - Live Tracking",
+    "description": null,
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Actuator Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/actuator/health",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "actuator",
+            "health"
+          ],
+          "query": [],
+          "variable": []
+        }
+      }
+    },
+    {
+      "name": "Seeding GPS Coordinates",
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/tracking/ambulances/amb-001/location",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tracking",
+            "ambulances",
+            "amb-001",
+            "location"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"latitude\": 36.8529,\n  \"longitude\": 10.3233,\n  \"speed\": 12.5,\n  \"heading\": 180.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "OpenFeign Contract Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/tracking/ambulances/amb-001/location",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tracking",
+            "ambulances",
+            "amb-001",
+            "location"
+          ],
+          "query": [],
+          "variable": []
+        }
+      }
+    },
+    {
+      "name": "Negative Test",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/tracking/ambulances/unknown-id/location",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tracking",
+            "ambulances",
+            "unknown-id",
+            "location"
+          ],
+          "query": [],
+          "variable": []
+        }
+      }
+    },
+    {
+      "name": "MongoDB $geoNear Query",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/tracking/ambulances/nearest?latitude=36.8442&longitude=10.3208&radius=5000&limit=5",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tracking",
+            "ambulances",
+            "nearest?latitude=36.8442&longitude=10.3208&radius=5000&limit=5"
+          ],
+          "query": [
+            {
+              "key": "latitude",
+              "value": "36.8442"
+            },
+            {
+              "key": "longitude",
+              "value": "10.3208"
+            },
+            {
+              "key": "radius",
+              "value": "5000"
+            },
+            {
+              "key": "limit",
+              "value": "5"
+            }
+          ],
+          "variable": []
+        }
+      }
+    },
+    {
+      "name": "OSRM/Haversine route & ETA",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/tracking/routes/calculate",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tracking",
+            "routes",
+            "calculate"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"incidentId\": \"inc-101\",\n  \"ambulanceId\": \"amb-001\",\n  \"origin\": {\n    \"latitude\": 36.8529,\n    \"longitude\": 10.3233\n  },\n  \"destination\": {\n    \"latitude\": 36.8065,\n    \"longitude\": 10.1815\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Validation Error Check",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/tracking/routes/calculate",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tracking",
+            "routes",
+            "calculate"
+          ],
+          "query": [],
+          "variable": []
+        }
+      }
+    },
+    {
+      "name": "Patient Location",
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/tracking/patients/patient-42/location",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tracking",
+            "patients",
+            "patient-42",
+            "location"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"deviceId\": \"watch-042\",\n  \"latitude\": 36.8442,\n  \"longitude\": 10.3208\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Patient Location Tracking",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/tracking/patients/patient-42/location",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tracking",
+            "patients",
+            "patient-42",
+            "location"
+          ],
+          "query": [],
+          "variable": []
+        }
+      }
+    },
+    {
+      "name": "Live Demo Movement Start",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/tracking/simulator/start",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tracking",
+            "simulator",
+            "start"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ambulanceId\": \"amb-001\",\n  \"incidentId\": \"inc-101\",\n  \"destinationId\": \"patient-42\",\n  \"origin\": {\n    \"latitude\": 36.8529,\n    \"longitude\": 10.3233\n  },\n  \"destination\": {\n    \"latitude\": 36.8442,\n    \"longitude\": 10.3208\n  },\n  \"stepIntervalMs\": 800,\n  \"speedMps\": 14.0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Live Demo Movement Stop",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "description": "",
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/tracking/simulator/stop/amb-001",
+          "protocol": "",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "tracking",
+            "simulator",
+            "stop",
+            "amb-001"
+          ],
+          "query": [],
+          "variable": []
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8086",
+      "type": "default"
+    }
+  ]
+}
