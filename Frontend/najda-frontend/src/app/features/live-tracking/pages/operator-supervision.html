@@ -1,0 +1,88 @@
+<div class="lt-supervision">
+  <app-page-header title="Suivi en direct" subtitle="Positions, itinéraires et arrivées des ambulances">
+    <div class="kpis">
+      <div class="kpi">
+        <span class="kpi-icon coral"><mat-icon>ambulance</mat-icon></span>
+        <div><strong>{{ counts().MISSION }}</strong><span>En mission</span></div>
+      </div>
+      <div class="kpi">
+        <span class="kpi-icon green"><mat-icon>check_circle</mat-icon></span>
+        <div><strong>{{ counts().ARRIVED }}</strong><span>Arrivées</span></div>
+      </div>
+      <div class="kpi">
+        <span class="kpi-icon blue"><mat-icon>local_parking</mat-icon></span>
+        <div><strong>{{ counts().IDLE }}</strong><span>Libres</span></div>
+      </div>
+    </div>
+    <app-connection-badge [status]="store.connection()" />
+  </app-page-header>
+
+  <div class="layout">
+    <app-tracking-map
+      [ambulances]="ambulances()"
+      [selectedId]="selectedId()"
+      [route]="routePath()"
+      [draftRoute]="draftRoute()"
+      [destination]="mapDestination()"
+      [points]="points()"
+      [circle]="circle()"
+      [focusPoint]="focusPoint()"
+      [class.picking]="picking() !== null"
+      (ambulanceClick)="selectedId.set($event)"
+      (mapClick)="onMapClick($event)" />
+
+    <aside>
+      @if (store.unreachable()) {
+        <div class="n-card">
+          <app-state-panel kind="error" [compact]="true" title="Service de suivi injoignable"
+                           message="Vérifiez que le Live Tracking Service est démarré."
+                           (retry)="store.resync()" />
+        </div>
+      }
+
+      @if (selected(); as a) {
+        <app-telemetry-card [ambulance]="a" [path]="routePath()" [now]="store.now()">
+          <div class="btn-row links">
+            <a mat-stroked-button routerLink="focus" [queryParams]="{ ambulance: a.id }">
+              <mat-icon>open_in_full</mat-icon> Vue dédiée
+            </a>
+            <button mat-button type="button" (click)="selectedId.set(null)">Fermer</button>
+          </div>
+        </app-telemetry-card>
+      } @else if (!store.unreachable()) {
+        <p class="n-card muted hint">
+          @if (!store.loaded()) {
+            Chargement de la flotte…
+          } @else if (ambulances().length === 0) {
+            Aucune position reçue pour l'instant. La démonstration ci-dessous permet de lancer une ambulance.
+          } @else {
+            Cliquez sur une ambulance pour voir son itinéraire et son heure d'arrivée.
+          }
+        </p>
+      }
+
+      <app-nearest-panel
+        [center]="center()"
+        [picking]="picking() === 'center'"
+        [radius]="radius()"
+        [areaShown]="areaShown()"
+        (radiusChange)="onRadius($event)"
+        (pickCenter)="picking.set('center')"
+        (searched)="areaShown.set(true)"
+        (cleared)="areaShown.set(false)"
+        (choose)="selectedId.set($event)" />
+
+      <app-simulator-panel
+        [(origin)]="origin"
+        [(destination)]="destination"
+        [(expanded)]="simulatorOpen"
+        [(gps)]="gps"
+        [picking]="placeTarget()"
+        [fleet]="store.fleet()"
+        (pick)="picking.set($event)"
+        (preview)="draftRoute.set($event)"
+        (started)="onStarted($event)"
+        (located)="onLocated($event)" />
+    </aside>
+  </div>
+</div>

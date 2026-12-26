@@ -1,0 +1,49 @@
+<div class="page">
+  <app-page-header title="Suivi ambulance" subtitle="Position et heure d'arrivée en temps réel">
+    @if (subscription()) {
+      <app-connection-badge [status]="store.connection()" />
+    }
+  </app-page-header>
+
+  <form class="n-card lookup" [formGroup]="form" (ngSubmit)="follow()">
+    <mat-button-toggle-group formControlName="kind" aria-label="Suivre par">
+      <mat-button-toggle value="ambulance">Ambulance</mat-button-toggle>
+      <mat-button-toggle value="incident">Incident</mat-button-toggle>
+    </mat-button-toggle-group>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Numéro</mat-label>
+      <input matInput formControlName="id" inputmode="numeric">
+    </mat-form-field>
+    <button mat-flat-button type="submit"><mat-icon>location_searching</mat-icon> Suivre</button>
+  </form>
+
+  @if (!subscription()) {
+    <div class="n-card">
+      <app-state-panel title="Quelle ambulance suivre ?"
+                       message="Saisissez le numéro de l'ambulance ou de l'incident." />
+    </div>
+  } @else if (tracked(); as a) {
+    @if (store.unreachable()) {
+      <p class="stale" role="alert">
+        Service de suivi injoignable : les informations affichées ne sont peut-être plus à jour.
+      </p>
+    }
+    <div class="layout">
+      <app-telemetry-card [ambulance]="a" [path]="routePath()" [now]="store.now()" [large]="true" />
+      <app-tracking-map [ambulances]="ambulances()" [selectedId]="a.id" [route]="routePath()"
+                        [destination]="mapDestination()" [follow]="true" />
+    </div>
+  } @else {
+    <div class="n-card">
+      @if (store.unreachable()) {
+        <app-state-panel kind="error" title="Service de suivi injoignable"
+                         message="Nouvel essai automatique toutes les 30 secondes." (retry)="store.resync()" />
+      } @else if (!store.loaded()) {
+        <app-state-panel title="Recherche de l'ambulance…" />
+      } @else {
+        <app-state-panel title="En attente de la première position"
+                         message="Le suivi commencera dès que l'ambulance enverra sa position." />
+      }
+    </div>
+  }
+</div>
