@@ -152,7 +152,7 @@ services:
       - mongo-notification-data:/data/db
     healthcheck: *mongo-check
 
-  mysql-patient:           # Patient Service
+  mysql-patient:           # Patient Service (arreter le MySQL de XAMPP s'il occupe deja le port 3306)
     image: mysql:8.4
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -232,12 +232,15 @@ services:
       args:
         SERVICE: emergency-incident-service
     environment:
-      <<: *spring-common
+      <<: [*spring-common, *keycloak-jwt]
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-incident:5432/najda_incident
+      KEYCLOAK_TOKEN_URL: http://keycloak:8180/realms/najda/protocol/openid-connect/token
     ports:
       - "8083:8083"
     depends_on:
       eureka-server:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
       postgres-incident:
         condition: service_healthy
@@ -253,15 +256,17 @@ services:
     environment:
       <<: *spring-common
       SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-hospital:3306/hospital_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
-      # Jeton du compte de service najda-hospital-service pour lire les constantes (Health Monitoring exige un JWT)
-      VITALS_AUTH_ENABLED: "true"
       KEYCLOAK_TOKEN_URL: http://keycloak:8180/realms/najda/protocol/openid-connect/token
     ports:
       - "8084:8084"
     depends_on:
       eureka-server:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
       mysql-hospital:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   ambulance-dispatch-service:
@@ -311,12 +316,14 @@ services:
       args:
         SERVICE: notification-service
     environment:
-      <<: *spring-common
+      <<: [*spring-common, *keycloak-jwt]
       SPRING_MONGODB_URI: mongodb://mongo-notification:27017/najda_notification
     ports:
       - "8087:8087"
     depends_on:
       eureka-server:
+        condition: service_healthy
+      keycloak:
         condition: service_healthy
       mongo-notification:
         condition: service_healthy
@@ -331,7 +338,7 @@ services:
         SERVICE: patient-service
     environment:
       <<: [*spring-common, *keycloak-jwt]
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-patient:3306/najda_patient?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-patient:3306/najda_patient?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
     ports:
       - "8081:8081"
     depends_on:
