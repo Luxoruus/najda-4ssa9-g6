@@ -8,7 +8,7 @@ La Gateway est le **point d'entrée unique** du projet. Le frontend Angular n'ap
 
 | Chemin appelé sur la Gateway | Microservice (nom Eureka) |
 |---|---|
-| `/api/patients/**` | `patient-service` |
+| `/api/patients/**`, `/api/users/**` | `patient-service` |
 | `/api/v1/devices/**`, `/api/v1/measurements/**`, `/api/v1/thresholds/**`, `/api/v1/anomalies/**`, `/api/v1/sos` | `health-monitoring-service` |
 | `/api/v1/incidents/**`, `/api/v1/alerts/**` | `emergency-incident-service` |
 | `/api/hospitals/**` | `hospital-service` |

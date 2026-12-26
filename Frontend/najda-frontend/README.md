@@ -31,6 +31,10 @@ src/app/
     │   ├── data/            # modèles + appels API
     │   ├── components/      # vital-card
     │   └── pages/           # signes vitaux, alertes, appareils, seuils, SOS
+    ├── patient/             # Nour Sghari
+    │   ├── data/            # modèles + appels API (Patient Service)
+    │   ├── components/      # formulaire patient, saisie des dates JJ/MM/AAAA
+    │   └── pages/           # liste des patients, dossier patient
     └── placeholder/         # pages provisoires des autres espaces
 ```
 
@@ -41,11 +45,30 @@ src/app/
 | Personne âgée (ELDER) | `/senior/sos` | Bouton SOS | Samar Zeidi |
 | Famille (FAMILY) | `/famille/signes-vitaux` | Signes vitaux en direct (graphiques, seuils, alertes) | Samar Zeidi |
 | Famille (FAMILY) | `/famille/alertes` | Historique des alertes | Samar Zeidi |
+| Famille (FAMILY) | `/famille/mon-proche` | Fiche, dossier médical et contacts d'urgence de son proche (consultation) | Nour Sghari |
 | Opérateur (OPERATOR) | `/operateur` | à développer | Khouloud Sagar |
+| Opérateur (OPERATOR) | `/operateur/patients` | Patients et dossiers médicaux (consultation) | Nour Sghari |
 | Ambulancier (PARAMEDIC) | `/ambulancier` | à développer | Meriem Gadrib |
 | Hôpital (HOSPITAL) | `/hopital` | à développer | Farah Abidi |
 | Admin (ADMIN) | `/admin/appareils` | Appareils + simulateur de montre | Samar Zeidi |
 | Admin (ADMIN) | `/admin/seuils` | Seuils vitaux d'un patient | Samar Zeidi |
+| Admin (ADMIN) | `/admin/patients` | Patients : recherche, création (compte + fiche), modification, suppression ; dossier médical et contacts d'urgence | Nour Sghari |
+
+## Captures — écrans Patient (Nour Sghari)
+
+Avec les données de démonstration du Patient Service (patients 1 à 3).
+
+**Admin > Patients** : recherche, création, suppression
+![Liste des patients](../../Documentation/Captures/patient-service/frontend-01-patients.png)
+
+**Dossier patient** : identité, dossier médical et contacts d'urgence
+![Dossier patient](../../Documentation/Captures/patient-service/frontend-02-dossier-patient.png)
+
+**Famille > Mon proche** : consultation seule
+![Mon proche](../../Documentation/Captures/patient-service/frontend-03-mon-proche.png)
+
+**Nouveau patient** : le compte puis la fiche avec le même numéro
+![Nouveau patient](../../Documentation/Captures/patient-service/frontend-04-nouveau-patient.png)
 
 ## Ajouter ses écrans (pour chaque membre)
 

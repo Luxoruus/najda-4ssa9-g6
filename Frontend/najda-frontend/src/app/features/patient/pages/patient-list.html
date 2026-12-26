@@ -1,0 +1,112 @@
+<div class="page">
+  <app-page-header title="Patients" [subtitle]="canEdit()
+      ? 'Fiches des personnes suivies : identité, dossier médical et contacts d\'urgence.'
+      : 'Consultez la fiche, le dossier médical et les contacts d\'urgence d\'un patient.'">
+    @if (!loading() && !unreachable()) {
+      <div class="kpis">
+        <div class="kpi"><span class="kpi-icon coral"><mat-icon>groups</mat-icon></span>
+          <div><strong>{{ stats().total }}</strong><span>{{ searching() ? 'Résultat(s)' : 'Patients' }}</span></div></div>
+        <div class="kpi"><span class="kpi-icon blue"><mat-icon>cake</mat-icon></span>
+          <div><strong>{{ stats().averageAge ?? '—' }}<small> ans</small></strong><span>Âge moyen</span></div></div>
+        <div class="kpi"><span class="kpi-icon violet"><mat-icon>elderly</mat-icon></span>
+          <div><strong>{{ stats().over80 }}</strong><span>80 ans et plus</span></div></div>
+      </div>
+    }
+    @if (canEdit()) {
+      <button class="btn-main" (click)="create()"><mat-icon>person_add</mat-icon> Nouveau patient</button>
+    }
+  </app-page-header>
+
+  <section class="n-card list">
+    <div class="list-head">
+      <mat-form-field appearance="outline" class="soft search" subscriptSizing="dynamic">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput [value]="query()" (input)="onSearch($any($event.target).value)"
+               placeholder="Rechercher un nom ou un prénom" aria-label="Rechercher un patient">
+        @if (query()) {
+          <button mat-icon-button matSuffix (click)="clearSearch()" aria-label="Effacer la recherche">
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </mat-form-field>
+      <span class="muted count">
+        @if (!loading() && !unreachable()) {
+          {{ patients().length }} patient(s){{ searching() ? ' pour « ' + query().trim() + ' »' : '' }}
+        }
+      </span>
+    </div>
+
+    @if (loading()) {
+      @for (row of [1, 2, 3, 4]; track row) {
+        <div class="skeleton sk-row"></div>
+      }
+    } @else if (unreachable()) {
+      <app-state-panel kind="error" title="Service Patient injoignable"
+                       message="La liste des patients ne peut pas être chargée." (retry)="retry()" />
+    } @else if (patients().length === 0) {
+      @if (searching()) {
+        <app-state-panel icon="filter_alt_off" title="Aucun patient trouvé"
+                         [message]="'Aucun nom ni prénom ne contient « ' + query().trim() + ' ».'" />
+      } @else {
+        <app-state-panel title="Aucun patient enregistré"
+                         [message]="canEdit() ? 'Créez la première fiche avec « Nouveau patient ».' : ''" />
+      }
+    } @else {
+      <div class="table-wrap">
+        <table mat-table [dataSource]="patients()">
+          <ng-container matColumnDef="patient">
+            <th mat-header-cell *matHeaderCellDef>Patient</th>
+            <td mat-cell *matCellDef="let p">
+              <span class="who">
+                <span class="avatar">{{ initialsOf(fullName(p)) }}</span>
+                <span>
+                  <strong>{{ fullName(p) }}</strong>
+                  <small>Patient n°{{ p.id }}</small>
+                </span>
+              </span>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="age">
+            <th mat-header-cell *matHeaderCellDef>Âge</th>
+            <td mat-cell *matCellDef="let p">
+              <span class="stack">
+                <strong>{{ ageOf(p.dateNaissance) }} ans</strong>
+                <small>{{ p.dateNaissance | date: 'dd/MM/yyyy' }}</small>
+              </span>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="telephone">
+            <th mat-header-cell *matHeaderCellDef>Téléphone</th>
+            <td mat-cell *matCellDef="let p">
+              <a class="phone" [href]="'tel:' + p.telephone" (click)="$event.stopPropagation()">
+                <mat-icon>call</mat-icon>{{ p.telephone }}
+              </a>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="adresse">
+            <th mat-header-cell *matHeaderCellDef>Adresse</th>
+            <td mat-cell *matCellDef="let p"><span class="address">{{ p.adresse }}</span></td>
+          </ng-container>
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef></th>
+            <td mat-cell *matCellDef="let p">
+              <span class="row-actions">
+                @if (canEdit()) {
+                  <button mat-icon-button class="delete" matTooltip="Supprimer"
+                          [attr.aria-label]="'Supprimer ' + fullName(p)" (click)="remove(p, $event)">
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                }
+                <span class="open"><mat-icon>chevron_right</mat-icon></span>
+              </span>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns" class="clickable" (click)="open(row)"
+              tabindex="0" (keydown.enter)="open(row)" [attr.aria-label]="'Ouvrir le dossier de ' + fullName(row)"></tr>
+        </table>
+      </div>
+    }
+  </section>
+</div>

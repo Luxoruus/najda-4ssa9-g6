@@ -1,0 +1,29 @@
+.dialog { display: flex; flex-direction: column; max-height: 90vh; }
+
+.dialog-head {
+  display: flex; align-items: flex-start; gap: 14px; padding: 24px 24px 8px;
+  h2 { margin: 0; font-size: 19px; font-weight: 700; }
+  p { margin: 3px 0 0; color: var(--najda-muted); font-size: 13px; }
+}
+
+.dialog-body { padding: 8px 24px 4px; overflow-y: auto; }
+
+.group-title {
+  display: flex; align-items: center; gap: 8px; margin: 14px 0 10px;
+  font-size: 13px; font-weight: 600; color: var(--najda-text);
+  mat-icon { font-size: 18px; width: 18px; height: 18px; color: var(--najda-coral); }
+}
+
+.grid-2 {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; row-gap: 2px;
+  .span-2 { grid-column: 1 / -1; }
+}
+
+.dialog-actions {
+  display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px 24px;
+  border-top: 1px solid var(--najda-divider);
+}
+
+@media (max-width: 600px) {
+  .grid-2 { grid-template-columns: 1fr; }
+}

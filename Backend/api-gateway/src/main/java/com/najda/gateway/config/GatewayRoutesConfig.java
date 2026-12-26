@@ -18,9 +18,9 @@ public class GatewayRoutesConfig {
     @Bean
     public RouteLocator najdaRoutes(RouteLocatorBuilder builder) {
         return builder.routes()
-                // Patient (Nour)
+                // Patient (Nour) : fiches patients et comptes (/api/users, utilisé à la création d'un patient)
                 .route("patient-service", r -> r
-                        .path("/api/patients/**")
+                        .path("/api/patients/**", "/api/users/**")
                         .filters(GatewayRoutesConfig::dedupeCors)
                         .uri("lb://patient-service"))
                 // Health Monitoring (Samar)
