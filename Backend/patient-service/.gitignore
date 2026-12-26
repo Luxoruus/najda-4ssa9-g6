@@ -1,0 +1,11 @@
+target/
+.mvn/
+mvnw
+mvnw.cmd
+.idea/
+*.iml
+HELP.md
+# Tests IntelliJ HTTP Client (gardés en local)
+http/
+# Réglages locaux (ex. sécurité coupée sans Keycloak)
+/config/
