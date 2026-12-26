@@ -254,7 +254,7 @@ services:
       args:
         SERVICE: hospital-service
     environment:
-      <<: *spring-common
+      <<: [*spring-common, *keycloak-jwt]
       SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-hospital:3306/hospital_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
       KEYCLOAK_TOKEN_URL: http://keycloak:8180/realms/najda/protocol/openid-connect/token
     ports:
@@ -276,7 +276,8 @@ services:
       args:
         SERVICE: ambulance-dispatch-service
     environment:
-      <<: *spring-common
+      <<: [*spring-common, *keycloak-jwt]
+      KEYCLOAK_TOKEN_URL: http://keycloak:8180/realms/najda/protocol/openid-connect/token
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-dispatch:5432/najda_dispatch
       RABBITMQ_HOST: rabbitmq
       EUREKA_URI: http://eureka-server:8761/eureka
