@@ -6,6 +6,11 @@ export const OPERATOR_NOTIFICATION_ROUTES: Routes = [
     path: 'notifications',
     title: 'Notifications · Najda',
     loadComponent: () => import('./pages/notifications').then((m) => m.Notifications),
+    // le routeur remet a undefined les inputs absents de data : on donne donc le titre ici
+    data: {
+      heading: 'Notifications envoyées',
+      subtitle: 'Messages envoyés à la famille, aux équipes et aux hôpitaux',
+    },
   },
 ];
 
