@@ -1,0 +1,249 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  --mat-badge-background-color: var(--sev-critical);
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 68px;
+  padding: 0 32px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--najda-border);
+}
+
+.brand {
+  display: flex;
+  text-decoration: none;
+  flex: none;
+}
+
+.spaces {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.space-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--najda-muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s;
+
+  mat-icon {
+    font-size: 19px;
+    width: 19px;
+    height: 19px;
+  }
+
+  &:hover {
+    background: #f6f5f3;
+    color: var(--najda-text);
+  }
+
+  &.active {
+    background: var(--najda-coral-soft);
+    color: var(--najda-coral-deep);
+    font-weight: 600;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.patient {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 4px 0 4px;
+  border: 1px solid var(--najda-border);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 13px;
+
+  .avatar-mini {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--najda-coral-soft);
+    color: var(--najda-coral);
+    margin-right: 8px;
+
+    mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .patient-label {
+    color: var(--najda-muted);
+  }
+
+  input {
+    width: 36px;
+    border: none;
+    outline: none;
+    font: inherit;
+    font-weight: 700;
+    color: var(--najda-text);
+    background: transparent;
+    -moz-appearance: textfield;
+
+    &::-webkit-outer-spin-button, &::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+    }
+  }
+
+  .step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    width: 26px;
+    height: 30px;
+    padding: 0;
+    cursor: pointer;
+    color: var(--najda-muted);
+
+    mat-icon {
+      font-size: 20px;
+      width: 20px;
+      height: 20px;
+    }
+
+    &:hover {
+      background: var(--najda-coral-soft);
+      color: var(--najda-coral);
+    }
+  }
+}
+
+.round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--najda-border);
+  background: #fff;
+  color: var(--najda-text);
+  text-decoration: none;
+
+  mat-icon {
+    font-size: 21px;
+    width: 21px;
+    height: 21px;
+  }
+}
+
+.avatar {
+  background: var(--najda-text);
+  border-color: var(--najda-text);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+
+.initials {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.patient.locked {
+  padding-right: 14px;
+  gap: 2px;
+
+  strong {
+    font-weight: 700;
+  }
+}
+
+
+.subnav {
+  display: flex;
+  gap: 4px;
+  max-width: 1376px;
+  margin: 0 auto;
+  padding: 18px 32px 0;
+  box-sizing: border-box;
+}
+
+.sub-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  color: var(--najda-muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover {
+    color: var(--najda-text);
+  }
+
+  &.active {
+    color: var(--najda-text);
+    background: #fff;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid var(--najda-border);
+  }
+}
+
+// Tablette : icônes seules dans la barre du haut
+@media (max-width: 1180px) {
+  .topbar {
+    gap: 12px;
+    padding: 0 16px;
+  }
+
+  .space-pill span {
+    display: none;
+  }
+
+  .subnav {
+    padding: 14px 16px 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .patient-label, .avatar {
+    display: none;
+  }
+}

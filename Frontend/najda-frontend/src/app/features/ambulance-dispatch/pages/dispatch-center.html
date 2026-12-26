@@ -1,0 +1,231 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Centre de dispatch</h1>
+      <p>Affectation automatique (PostGIS) ou manuelle des ambulances et suivi des missions</p>
+    </div>
+    <button mat-flat-button (click)="toggleForm()">
+      <mat-icon>{{ showForm() ? 'close' : 'add' }}</mat-icon>
+      {{ showForm() ? 'Fermer' : 'Nouvelle affectation' }}
+    </button>
+  </div>
+
+  @if (stats(); as s) {
+    <div class="card-grid stats">
+      <mat-card appearance="outlined" class="stat ok">
+        <mat-icon>airport_shuttle</mat-icon>
+        <div>
+          <span class="value">{{ s.availableAmbulances }} / {{ s.totalAmbulances }}</span>
+          <span class="label">Ambulances disponibles</span>
+        </div>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat warn">
+        <mat-icon>local_shipping</mat-icon>
+        <div>
+          <span class="value">{{ s.busyAmbulances }}</span>
+          <span class="label">Ambulances en mission</span>
+        </div>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat alarm">
+        <mat-icon>emergency</mat-icon>
+        <div>
+          <span class="value">{{ s.activeDispatches }}</span>
+          <span class="label">Missions actives</span>
+        </div>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat">
+        <mat-icon>schedule</mat-icon>
+        <div>
+          <span class="value">{{ s.averageEtaToPatientMinutes | number: '1.0-1' }} min</span>
+          <span class="label">ETA moyen patient</span>
+        </div>
+      </mat-card>
+    </div>
+  }
+
+  @if (showForm()) {
+    <mat-card appearance="outlined" class="form-card">
+      <div class="form-head">
+        <h2>{{ manualMode() ? 'Affectation manuelle' : 'Affectation automatique (PostGIS 5 → 50 km)' }}</h2>
+        <mat-slide-toggle [checked]="manualMode()" (change)="manualMode.set($event.checked)">
+          Choisir l'ambulance manuellement
+        </mat-slide-toggle>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="submitDispatch()" class="dispatch-form">
+        <mat-form-field appearance="outline">
+          <mat-label>Patient n°</mat-label>
+          <input matInput type="number" min="1" formControlName="patientId">
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Incident n° (optionnel)</mat-label>
+          <input matInput type="number" min="1" formControlName="incidentId">
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Gravité</mat-label>
+          <mat-select formControlName="severity">
+            @for (sev of severities; track sev) {
+              <mat-option [value]="sev">{{ severityLabels[sev] }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        @if (manualMode()) {
+          <mat-form-field appearance="outline" class="wide-field">
+            <mat-label>Ambulance disponible</mat-label>
+            <mat-select formControlName="ambulanceId">
+              @for (a of availableAmbulances(); track a.id) {
+                <mat-option [value]="a.id">
+                  {{ a.plateNumber }} · {{ typeLabels[a.type] }} · {{ a.baseName }}
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        } @else {
+          <mat-form-field appearance="outline">
+            <mat-label>Type souhaité</mat-label>
+            <mat-select formControlName="requiredType">
+              @for (t of types; track t) {
+                <mat-option [value]="t">{{ typeLabels[t] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        }
+
+        <mat-form-field appearance="outline">
+          <mat-label>Latitude</mat-label>
+          <input matInput type="number" step="0.0001" formControlName="pickupLat">
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Longitude</mat-label>
+          <input matInput type="number" step="0.0001" formControlName="pickupLng">
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="wide-field">
+          <mat-label>Adresse patient</mat-label>
+          <input matInput formControlName="patientAddress" placeholder="Ex. 22 Av. Jugurtha, Tunis">
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Spécialité</mat-label>
+          <input matInput formControlName="requiredSpecialty" placeholder="CARDIOLOGY">
+        </mat-form-field>
+
+        <button mat-flat-button type="submit" [disabled]="saving()">
+          <mat-icon>send</mat-icon> Affecter
+        </button>
+      </form>
+    </mat-card>
+  }
+
+  <div class="section-header">
+    <h2>Missions</h2>
+    <div class="filters">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="status-filter">
+        <mat-label>Statut</mat-label>
+        <mat-select [value]="statusFilter()" (selectionChange)="statusFilter.set($event.value)">
+          <mat-option value="ALL">Tous</mat-option>
+          @for (st of statuses; track st) {
+            <mat-option [value]="st">{{ statusLabels[st] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-slide-toggle [checked]="activeOnly()" (change)="activeOnly.set($event.checked)">
+        Missions actives uniquement
+      </mat-slide-toggle>
+    </div>
+  </div>
+
+  <mat-card appearance="outlined">
+    @if (unreachable()) {
+      <p class="empty-state">Le service Ambulance &amp; Dispatch est injoignable.</p>
+    } @else {
+      <table mat-table [dataSource]="dispatches()">
+        <ng-container matColumnDef="id">
+          <th mat-header-cell *matHeaderCellDef>#</th>
+          <td mat-cell *matCellDef="let d"><strong>#{{ d.id }}</strong></td>
+        </ng-container>
+
+        <ng-container matColumnDef="patient">
+          <th mat-header-cell *matHeaderCellDef>Patient</th>
+          <td mat-cell *matCellDef="let d">
+            <div>{{ d.patient.fullName || ('Patient #' + d.patientId) }}</div>
+            <span class="sub">
+              @if (d.incidentId) { Incident #{{ d.incidentId }} · }
+              {{ d.assignedAt | date: 'dd/MM HH:mm' }}
+            </span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="ambulance">
+          <th mat-header-cell *matHeaderCellDef>Ambulance</th>
+          <td mat-cell *matCellDef="let d">
+            <div>{{ d.ambulance?.plateNumber ?? '—' }}</div>
+            @if (d.ambulance) { <span class="sub">{{ typeLabels[d.ambulance.type] }}</span> }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="hospital">
+          <th mat-header-cell *matHeaderCellDef>Hôpital</th>
+          <td mat-cell *matCellDef="let d">{{ d.hospital?.name ?? '—' }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="severity">
+          <th mat-header-cell *matHeaderCellDef>Gravité</th>
+          <td mat-cell *matCellDef="let d">
+            <span class="severity" [class]="d.severity">{{ severityLabels[d.severity] }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="eta">
+          <th mat-header-cell *matHeaderCellDef>ETA</th>
+          <td mat-cell *matCellDef="let d">
+            {{ d.etaToPatientMinutes !== null ? d.etaToPatientMinutes + ' min' : '—' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Statut</th>
+          <td mat-cell *matCellDef="let d"><app-dispatch-status [status]="d.status" /></td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <td mat-cell *matCellDef="let d">
+            <div class="row-actions">
+              @if (primaryNextAction(d); as next) {
+                <button mat-stroked-button (click)="advance(d, next.status)">
+                  <mat-icon>{{ next.icon }}</mat-icon> {{ next.label }}
+                </button>
+              }
+              @if (canReassign(d) && availableAmbulances().length > 0) {
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reassign-select">
+                  <mat-label>Réaffecter</mat-label>
+                  <mat-select (selectionChange)="reassign(d, $event.value)">
+                    @for (a of availableAmbulances(); track a.id) {
+                      <mat-option [value]="a.id">{{ a.plateNumber }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              }
+              @if (canCancel(d)) {
+                <button mat-icon-button matTooltip="Annuler la mission" (click)="cancel(d)">
+                  <mat-icon>cancel</mat-icon>
+                </button>
+              }
+            </div>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="empty-state" [attr.colspan]="columns.length">Aucune mission à afficher</td>
+        </tr>
+      </table>
+    }
+  </mat-card>
+</div>

@@ -1,0 +1,181 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Supervision des incidents</h1>
+      <p>Alertes et interventions en cours · mise à jour toutes les 3 secondes</p>
+    </div>
+    <button mat-flat-button (click)="toggleForm()">
+      <mat-icon>{{ showForm() ? 'close' : 'add' }}</mat-icon>
+      {{ showForm() ? 'Fermer' : 'Nouvel incident' }}
+    </button>
+  </div>
+
+  @if (unreachable()) {
+    <mat-card appearance="outlined">
+      <p class="empty-state">Le service Incident est injoignable (vérifiez l'API Gateway et le service).</p>
+    </mat-card>
+  } @else {
+    <div class="card-grid stats">
+      <mat-card appearance="outlined" class="stat" [class.alarm]="stats().pending > 0">
+        <mat-icon>notifications_active</mat-icon>
+        <div><span class="value">{{ stats().pending }}</span><span class="label">Alertes en attente</span></div>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat">
+        <mat-icon>emergency</mat-icon>
+        <div><span class="value">{{ stats().active }}</span><span class="label">Incidents en cours</span></div>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat" [class.warn]="stats().waiting > 0">
+        <mat-icon>hourglass_top</mat-icon>
+        <div><span class="value">{{ stats().waiting }}</span><span class="label">Sans ambulance</span></div>
+      </mat-card>
+      <mat-card appearance="outlined" class="stat" [class.alarm]="stats().critical > 0">
+        <mat-icon>priority_high</mat-icon>
+        <div><span class="value">{{ stats().critical }}</span><span class="label">Critiques</span></div>
+      </mat-card>
+    </div>
+
+    @if (showForm()) {
+      <mat-card appearance="outlined" class="form-card">
+        <h2>Créer un incident manuellement</h2>
+        <form [formGroup]="form" (ngSubmit)="create()" class="incident-form">
+          <mat-form-field appearance="outline">
+            <mat-label>Patient n°</mat-label>
+            <input matInput type="number" min="1" formControlName="patientId">
+            @if (form.controls.patientId.invalid) {
+              <mat-error>Numéro de patient invalide</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Priorité</mat-label>
+            <mat-select formControlName="priority">
+              @for (p of priorities; track p) {
+                <mat-option [value]="p">{{ priorityLabels[p] }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="reason">
+            <mat-label>Motif</mat-label>
+            <input matInput formControlName="reason" placeholder="Appel de la famille : chute dans la salle de bain">
+            @if (form.controls.reason.hasError('required')) {
+              <mat-error>Obligatoire</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Latitude</mat-label>
+            <input matInput type="number" step="0.0001" formControlName="latitude">
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Longitude</mat-label>
+            <input matInput type="number" step="0.0001" formControlName="longitude">
+          </mat-form-field>
+          <button mat-flat-button type="submit" [disabled]="saving()">
+            <mat-icon>send</mat-icon> Créer
+          </button>
+        </form>
+      </mat-card>
+    }
+
+    <h2 class="section-title">Alertes en attente de confirmation</h2>
+    @if (pendingAlerts().length === 0) {
+      <mat-card appearance="outlined">
+        <p class="empty-state">Aucune alerte en attente</p>
+      </mat-card>
+    } @else {
+      <div class="alerts">
+        @for (alert of pendingAlerts(); track alert.id) {
+          <mat-card appearance="outlined" class="alert-card">
+            <div class="alert-head">
+              <mat-icon class="source-icon">{{ sourceIcons[alert.source] }}</mat-icon>
+              <div class="alert-title">
+                <strong>{{ sourceLabels[alert.source] }}</strong>
+                <span>Patient n°{{ alert.patientId }} · {{ alert.createdAt | date: 'HH:mm:ss' }}</span>
+              </div>
+              <span class="severity" [class]="alert.severity">{{ priorityLabels[alert.severity] }}</span>
+            </div>
+            @if (alert.details) {
+              <p class="details">{{ alert.details }}</p>
+            }
+            @if (alert.latitude !== null) {
+              <p class="position">
+                <mat-icon>location_on</mat-icon>
+                {{ alert.latitude | number: '1.4-4' }}, {{ alert.longitude | number: '1.4-4' }}
+              </p>
+            }
+            <div class="countdown">
+              <span>Incident créé automatiquement dans <strong>{{ remaining(alert) }} s</strong> sans réponse du patient</span>
+              <mat-progress-bar mode="determinate" [value]="progress(alert)" />
+            </div>
+            <div class="alert-actions">
+              <button mat-stroked-button [disabled]="busyAlert() === alert.id" (click)="cancelAlert(alert)">
+                <mat-icon>block</mat-icon> Fausse alerte
+              </button>
+              <button mat-flat-button [disabled]="busyAlert() === alert.id" (click)="confirmAlert(alert)">
+                <mat-icon>check</mat-icon> Confirmer maintenant
+              </button>
+            </div>
+          </mat-card>
+        }
+      </div>
+    }
+
+    <div class="section-header">
+      <h2 class="section-title">{{ showAll() ? 'Tous les incidents' : 'Incidents en cours' }}</h2>
+      <mat-slide-toggle [checked]="showAll()" (change)="showAll.set($event.checked)">
+        Afficher aussi les incidents terminés
+      </mat-slide-toggle>
+    </div>
+    <mat-card appearance="outlined">
+      <table mat-table [dataSource]="incidents()">
+        <ng-container matColumnDef="id">
+          <th mat-header-cell *matHeaderCellDef>N°</th>
+          <td mat-cell *matCellDef="let i"><strong>#{{ i.id }}</strong></td>
+        </ng-container>
+        <ng-container matColumnDef="patient">
+          <th mat-header-cell *matHeaderCellDef>Patient</th>
+          <td mat-cell *matCellDef="let i">
+            n°{{ i.patientId }}
+            <span class="reason-cell">{{ i.reason }}</span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="priority">
+          <th mat-header-cell *matHeaderCellDef>Priorité</th>
+          <td mat-cell *matCellDef="let i"><span class="severity" [class]="i.priority">{{ priorityLabels[i.priority] }}</span></td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Statut</th>
+          <td mat-cell *matCellDef="let i"><app-incident-status [status]="i.status" /></td>
+        </ng-container>
+        <ng-container matColumnDef="ambulance">
+          <th mat-header-cell *matHeaderCellDef>Ambulance</th>
+          <td mat-cell *matCellDef="let i">
+            @if (i.ambulanceId) {
+              n°{{ i.ambulanceId }}
+              @if (i.etaMinutes !== null) { <span class="eta">· {{ i.etaMinutes }} min</span> }
+            } @else { — }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="createdAt">
+          <th mat-header-cell *matHeaderCellDef>Créé</th>
+          <td mat-cell *matCellDef="let i">
+            {{ i.createdAt | date: 'dd/MM HH:mm' }}
+            <span class="since">il y a {{ minutesSince(i) }} min</span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="open">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let i">
+            <a mat-icon-button [routerLink]="['/operateur/incidents', i.id]" matTooltip="Voir le détail">
+              <mat-icon>chevron_right</mat-icon>
+            </a>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns" class="clickable" (click)="open(row)"></tr>
+        <tr class="mat-row" *matNoDataRow>
+          <td class="empty-state" [attr.colspan]="columns.length">Aucun incident</td>
+        </tr>
+      </table>
+    </mat-card>
+  }
+</div>

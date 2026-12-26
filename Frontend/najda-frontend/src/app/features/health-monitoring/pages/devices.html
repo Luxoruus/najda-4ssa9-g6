@@ -1,0 +1,296 @@
+<div class="page">
+  <app-page-header title="Appareils" subtitle="Gestion des appareils connectés aux patients.">
+    @if (!loading() && !unreachable()) {
+      <div class="kpis">
+        <div class="kpi"><span class="kpi-icon coral"><mat-icon>devices</mat-icon></span>
+          <div><strong>{{ stats().total }}</strong><span>Appareils</span></div></div>
+        <div class="kpi"><span class="kpi-icon green"><mat-icon>check_circle</mat-icon></span>
+          <div><strong>{{ stats().active }}</strong><span>Actifs</span></div></div>
+        <div class="kpi"><span class="kpi-icon violet"><mat-icon>play_circle</mat-icon></span>
+          <div><strong>{{ stats().running }}</strong><span>En simulation</span></div></div>
+      </div>
+    }
+  </app-page-header>
+
+  @if (loading()) {
+    <div class="skeleton sk-hero"></div>
+    <div class="lower">
+      <div class="skeleton sk-card"></div>
+      <div class="skeleton sk-card"></div>
+    </div>
+  } @else if (unreachable()) {
+    <section class="n-card">
+      <app-state-panel kind="error" icon="cloud_off" title="Service de surveillance injoignable"
+                       message="La liste des appareils ne peut pas être chargée." (retry)="retry()" />
+    </section>
+  } @else {
+    <!-- ============ SIMULATEUR : élément principal de la page ============ -->
+    <section class="hero" [class.running]="!!simulation()">
+      <div class="hero-visual">
+        <div class="blob b1"></div>
+        <div class="blob b2"></div>
+        <img class="watch" src="illustrations/smartwatch.webp" alt="Montre connectée Najda" width="510" height="360">
+
+        <!-- carte flottante : compteur de mesures -->
+        <div class="float counter">
+          <svg viewBox="0 0 44 44" class="ring" aria-hidden="true">
+            <circle cx="22" cy="22" r="18" class="ring-bg" />
+            <circle cx="22" cy="22" r="18" class="ring-fg"
+                    [style.stroke-dashoffset]="113 - ringProgress() * 113" />
+          </svg>
+          <div>
+            <span class="f-label">Mesures envoyées</span>
+            <strong>{{ simulation()?.measurementsSent ?? 0 }}</strong>
+          </div>
+        </div>
+
+        <!-- carte flottante : connexion -->
+        <div class="float connection">
+          <span class="pulse" [class.idle]="!simulation()"></span>
+          <div>
+            <span class="f-label">Connexion</span>
+            <strong>{{ simulation() ? 'Transmission active' : 'Service connecté' }}</strong>
+            @if (simulation(); as sim) {
+              <small>1 mesure toutes les {{ sim.intervalSeconds }} s</small>
+            } @else {
+              <small>En attente de démarrage</small>
+            }
+          </div>
+        </div>
+
+        <!-- tracé ECG animé pendant la simulation -->
+        <svg class="ecg" viewBox="0 0 600 60" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 30 H120 L135 30 L145 12 L155 48 L165 4 L175 30 H300 L315 30 L325 12 L335 48 L345 4 L355 30 H480 L495 30 L505 12 L515 48 L525 4 L535 30 H600" />
+        </svg>
+      </div>
+
+      <div class="hero-content">
+        <div class="hero-head">
+          <div>
+            <span class="eyebrow"><mat-icon>science</mat-icon> Démonstration</span>
+            <h2>Simulateur de montre</h2>
+            <p>Simulez les mesures envoyées par une montre connectée.</p>
+          </div>
+          @if (simulation(); as sim) {
+            <span class="state on"><span class="state-dot"></span>En cours · {{ scenarioLabels[sim.scenario] }}</span>
+          } @else {
+            <span class="state off"><span class="state-dot"></span>À l'arrêt</span>
+          }
+        </div>
+
+        @if (simDevice(); as device) {
+          <div class="device-picker">
+            <span class="picker-icon"><mat-icon>{{ typeIcons[device.type] }}</mat-icon></span>
+            <div class="picker-text">
+              <span>Appareil simulé</span>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" class="picker-select">
+                <mat-select [value]="device.id" (selectionChange)="chooseDevice($event.value)" aria-label="Appareil simulé">
+                  @for (d of simulable(); track d.id) {
+                    <mat-option [value]="d.id">{{ d.serialNumber }} · Patient #{{ d.patientId }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+            <div class="picker-meta">
+              <span>Dernière mesure</span>
+              <strong>{{ ago(device.lastSeenAt) }}</strong>
+              @if (device.lastSeenAt) {
+                <small>{{ device.lastSeenAt | date: 'dd/MM · HH:mm:ss' }}</small>
+              }
+            </div>
+          </div>
+
+          <div class="scenarios" role="radiogroup" aria-label="Scénario de simulation">
+            @for (s of scenarios; track s.value) {
+              <button type="button" class="scenario" [class]="s.tone" role="radio"
+                      [attr.aria-checked]="scenario() === s.value" [class.selected]="scenario() === s.value"
+                      (click)="chooseScenario(s.value)">
+                <span class="sc-top">
+                  <span class="sc-icon"><mat-icon>{{ s.icon }}</mat-icon></span>
+                  @if (simulation()?.scenario === s.value) {
+                    <span class="sc-live"><span class="state-dot"></span>En cours</span>
+                  } @else if (scenario() === s.value) {
+                    <span class="sc-check"><mat-icon>check</mat-icon></span>
+                  }
+                </span>
+                <strong>{{ scenarioLabels[s.value] }}</strong>
+                <span class="sc-desc">{{ s.description }}</span>
+                <svg class="sc-trace" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">
+                  <path [attr.d]="s.trace" />
+                </svg>
+              </button>
+            }
+          </div>
+
+          <div class="controls">
+            @if (!simulation()) {
+              <button class="btn-main" (click)="startSimulation()" [disabled]="busy()">
+                <mat-icon>play_arrow</mat-icon> Démarrer la simulation
+              </button>
+              <span class="hint">Scénario choisi : <strong>{{ scenarioLabels[scenario()] }}</strong></span>
+            } @else {
+              <button class="btn-main" (click)="startSimulation()" [disabled]="busy() || !scenarioChanged()">
+                <mat-icon>sync</mat-icon> Appliquer « {{ scenarioLabels[scenario()] }} »
+              </button>
+              <button class="btn-stop" (click)="stopSimulation()" [disabled]="busy()">
+                <mat-icon>stop_circle</mat-icon> Arrêter
+              </button>
+              @if (!scenarioChanged()) {
+                <span class="hint">Choisissez un autre scénario pour le changer.</span>
+              }
+            }
+          </div>
+        } @else {
+          <div class="no-device">
+            <mat-icon>watch_off</mat-icon>
+            <div>
+              <strong>Aucun appareil actif</strong>
+              <p>Ajoutez un appareil de type Simulateur, ou activez-en un dans la liste, pour lancer une simulation.</p>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <div class="lower">
+      <!-- ============ AJOUT D'UN APPAREIL ============ -->
+      <section class="add">
+        <div class="add-head">
+          <span class="add-icon"><mat-icon>add_link</mat-icon></span>
+          <div>
+            <h2>Ajouter un appareil</h2>
+            <p>Associez une montre ou un capteur à un patient.</p>
+          </div>
+        </div>
+
+        <form [formGroup]="form" (ngSubmit)="create()" class="add-form">
+          <div class="field">
+            <label for="serial">Numéro de série</label>
+            <mat-form-field appearance="outline" class="soft">
+              <mat-icon matPrefix>qr_code_2</mat-icon>
+              <input id="serial" matInput formControlName="serialNumber" placeholder="Ex. : SIM-002">
+              @if (form.controls.serialNumber.hasError('required')) {
+                <mat-error>Le numéro de série est obligatoire.</mat-error>
+              }
+            </mat-form-field>
+          </div>
+
+          <div class="field">
+            <label for="patient">Patient</label>
+            <mat-form-field appearance="outline" class="soft">
+              <mat-icon matPrefix>person</mat-icon>
+              <span matTextPrefix>#&nbsp;</span>
+              <input id="patient" matInput type="number" min="1" formControlName="patientId">
+              @if (form.controls.patientId.invalid) {
+                <mat-error>Numéro de patient invalide.</mat-error>
+              }
+            </mat-form-field>
+          </div>
+
+          <div class="field">
+            <label id="type-label">Type d'appareil</label>
+            <div class="types" role="radiogroup" aria-labelledby="type-label">
+              @for (t of types; track t) {
+                <button type="button" class="type" [class]="typeTones[t]" role="radio"
+                        [class.selected]="form.controls.type.value === t"
+                        [attr.aria-checked]="form.controls.type.value === t" (click)="setType(t)">
+                  <span class="type-icon"><mat-icon>{{ typeIcons[t] }}</mat-icon></span>
+                  <strong>{{ typeLabels[t] }}</strong>
+                  <small>{{ typeHints[t] }}</small>
+                </button>
+              }
+            </div>
+          </div>
+
+          <button type="submit" class="btn-main full" [disabled]="saving()">
+            <mat-icon>add</mat-icon> Ajouter un appareil
+          </button>
+        </form>
+      </section>
+
+      <!-- ============ APPAREILS ENREGISTRÉS ============ -->
+      <section class="n-card list">
+        <div class="list-head">
+          <div>
+            <h2 class="n-card-title">Appareils enregistrés</h2>
+            <p class="n-card-sub">{{ stats().total }} appareil(s) · {{ stats().active }} actif(s)</p>
+          </div>
+        </div>
+        @if (devices().length === 0) {
+          <app-state-panel icon="devices_other" title="Aucun appareil enregistré"
+                           message="Ajoutez une montre, un capteur ou un simulateur avec le formulaire." />
+        } @else {
+          <div class="table-wrap">
+            <table mat-table [dataSource]="devices()">
+              <ng-container matColumnDef="serialNumber">
+                <th mat-header-cell *matHeaderCellDef>Appareil</th>
+                <td mat-cell *matCellDef="let d">
+                  <span class="device">
+                    <span class="device-icon" [class]="typeTones[d.type]"><mat-icon>{{ typeIcons[d.type] }}</mat-icon></span>
+                    <span>
+                      <strong>{{ d.serialNumber }}</strong>
+                      <small>Ajouté le {{ d.registeredAt | date: 'dd/MM/yyyy' }}</small>
+                    </span>
+                  </span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="patientId">
+                <th mat-header-cell *matHeaderCellDef>Patient</th>
+                <td mat-cell *matCellDef="let d">
+                  <span class="patient"><span class="avatar">{{ d.patientId }}</span>#{{ d.patientId }}</span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="type">
+                <th mat-header-cell *matHeaderCellDef>Type</th>
+                <td mat-cell *matCellDef="let d">
+                  <span class="type-cell">
+                    {{ typeLabels[d.type] }}
+                    @if (simulations().has(d.id)) {
+                      <span class="sim-pill"><span class="state-dot"></span>Simulation</span>
+                    }
+                  </span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="lastSeenAt">
+                <th mat-header-cell *matHeaderCellDef>Connexion</th>
+                <td mat-cell *matCellDef="let d">
+                  <span class="last">
+                    <span class="conn-state" [class.online]="isOnline(d)">
+                      <span class="state-dot"></span>{{ isOnline(d) ? 'En ligne' : 'Hors ligne' }}
+                    </span>
+                    <strong [class.never]="!d.lastSeenAt">{{ ago(d.lastSeenAt) }}</strong>
+                    @if (d.lastSeenAt) {
+                      <small>{{ d.lastSeenAt | date: 'dd/MM · HH:mm:ss' }}</small>
+                    }
+                  </span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="active">
+                <th mat-header-cell *matHeaderCellDef>Statut</th>
+                <td mat-cell *matCellDef="let d">
+                  <span class="status">
+                    <mat-slide-toggle [checked]="d.active" (change)="toggleActive(d, $event.checked)" hideIcon
+                                      [aria-label]="d.active ? 'Désactiver ' + d.serialNumber : 'Activer ' + d.serialNumber" />
+                    <span class="status-label" [class.on]="d.active"><span class="state-dot"></span>{{ d.active ? 'Active' : 'Inactive' }}</span>
+                  </span>
+                </td>
+              </ng-container>
+              <ng-container matColumnDef="actions">
+                <th mat-header-cell *matHeaderCellDef></th>
+                <td mat-cell *matCellDef="let d">
+                  <button mat-icon-button class="delete" matTooltip="Supprimer"
+                          [attr.aria-label]="'Supprimer ' + d.serialNumber" (click)="remove(d)">
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </td>
+              </ng-container>
+
+              <tr mat-header-row *matHeaderRowDef="columns"></tr>
+              <tr mat-row *matRowDef="let row; columns: columns" [class.inactive]="!row.active"></tr>
+            </table>
+          </div>
+        }
+      </section>
+    </div>
+  }
+</div>
