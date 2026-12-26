@@ -1,0 +1,69 @@
+<div class="page">
+  <app-page-header title="Équipements" subtitle="État des équipements médicaux de l'établissement.">
+    <div class="field hospital-field">
+      <label id="hospital-label">Hôpital</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select [value]="hospitalId()" (selectionChange)="selectHospital($event.value)"
+                    [disabled]="hospitals().length === 0" placeholder="Choisir un hôpital"
+                    aria-labelledby="hospital-label">
+          @for (h of hospitals(); track h.id) {
+            <mat-option [value]="h.id">{{ h.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </app-page-header>
+
+  @if (error(); as message) {
+    <section class="n-card">
+      <app-state-panel kind="error" title="Équipements indisponibles" [message]="message" (retry)="retry()" />
+    </section>
+  } @else if (noHospital()) {
+    <section class="n-card">
+      <app-state-panel title="Aucun hôpital enregistré"
+                       message="Les équipements s'afficheront dès qu'un hôpital sera ajouté." />
+    </section>
+  } @else if (loading()) {
+    <div class="grid equipment-grid" role="status" aria-label="Chargement des équipements">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="skeleton sk-card"></div>
+      }
+    </div>
+  } @else if (equipment().length === 0) {
+    <section class="n-card">
+      <app-state-panel title="Aucun équipement enregistré"
+                       message="Cet hôpital n'a pas encore d'équipement déclaré." />
+    </section>
+  } @else {
+    <!-- Chiffres clés -->
+    <div class="kpis kpi-row">
+      <div class="kpi"><span class="kpi-icon green"><mat-icon>check_circle</mat-icon></span>
+        <div><strong>{{ kpis().available }}</strong><span>Disponibles</span></div></div>
+      <div class="kpi"><span class="kpi-icon blue"><mat-icon>medical_services</mat-icon></span>
+        <div><strong>{{ kpis().inUse }}</strong><span>En utilisation</span></div></div>
+      <div class="kpi"><span class="kpi-icon red"><mat-icon>block</mat-icon></span>
+        <div><strong>{{ kpis().outOfService }}</strong><span>Hors service</span></div></div>
+    </div>
+
+    <div class="grid equipment-grid">
+      @for (e of equipment(); track e.id) {
+        <section class="n-card">
+          <div class="n-card-head">
+            <h2 class="n-card-title">{{ displayName(e) }}</h2>
+            <app-equipment-status [status]="e.status" />
+          </div>
+          <p class="change-label muted">Changer le statut</p>
+          <div class="btn-row">
+            @for (status of otherStatuses(e); track status) {
+              <button mat-stroked-button disabledInteractive [disabled]="updating().has(e.id)"
+                      (click)="changeStatus(e, status)"
+                      [attr.aria-label]="statusLabels[status] + ' : ' + displayName(e)">
+                {{ statusLabels[status] }}
+              </button>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>

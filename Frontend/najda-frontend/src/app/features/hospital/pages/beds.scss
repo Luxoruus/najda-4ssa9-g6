@@ -1,0 +1,71 @@
+.hospital-field {
+  width: 300px;
+  max-width: 100%;
+}
+
+.kpi-row {
+  margin-bottom: var(--gap-sm);
+}
+
+.bed-grid {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.sk-card {
+  height: 190px;
+  border-radius: var(--radius);
+}
+
+// couleur selon le taux d'occupation (toujours accompagnée du pourcentage)
+.level-low { --level: var(--st-normal); --level-bg: var(--st-normal-bg); }
+.level-medium { --level: var(--sev-high); --level-bg: var(--sev-high-bg); }
+.level-high { --level: var(--sev-critical); --level-bg: var(--sev-critical-bg); }
+
+.count-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.count {
+  text-align: center;
+  font-size: 18px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    font-size: 32px;
+    font-weight: 700;
+  }
+
+  span {
+    font-size: 12px;
+  }
+}
+
+.step {
+  border: 1px solid var(--najda-border);
+}
+
+.bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--level-bg);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--level);
+  transition: width 0.3s;
+}
+
+.rate {
+  margin: 8px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--level);
+}

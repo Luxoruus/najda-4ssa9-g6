@@ -1,0 +1,41 @@
+.hospital-field {
+  width: 300px;
+  max-width: 100%;
+}
+
+.kpi-row {
+  margin-bottom: var(--gap-sm);
+}
+
+.sk-row {
+  height: 44px;
+  margin-bottom: 10px;
+}
+
+.table-wrap .mat-mdc-table {
+  min-width: 1080px;
+}
+
+.mat-mdc-row {
+  height: 64px;
+}
+
+.sub {
+  display: block;
+  font-size: 12px;
+  color: var(--najda-muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cancel-btn:not(:disabled) {
+  color: var(--sev-critical);
+}
