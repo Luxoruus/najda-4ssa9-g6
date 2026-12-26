@@ -1,0 +1,60 @@
+// Toute la hauteur sous la barre du haut (68px) et les sous-onglets (52px)
+.lt-supervision {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 68px - 52px);
+  min-height: 560px;
+  box-sizing: border-box;
+  padding: 14px 32px 20px;
+}
+
+.layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--gap-sm);
+  min-height: 0;
+}
+
+aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  min-height: 0;
+  overflow-y: auto;
+
+  > * {
+    flex: none;
+  }
+}
+
+.hint {
+  margin: 0;
+}
+
+.links {
+  margin-top: 16px;
+}
+
+@media (max-width: 1180px) {
+  .lt-supervision {
+    height: calc(100dvh - 68px - 48px);
+    padding: 12px 16px 16px;
+  }
+}
+
+@media (max-width: 900px) {
+  .lt-supervision {
+    height: auto;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 60vh auto;
+  }
+
+  aside {
+    overflow: visible;
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "/api/v1/tracking": {
+    "target": "http://localhost:8086",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/ws": {
+    "target": "http://localhost:8086",
+    "secure": false,
+    "changeOrigin": true,
+    "ws": true
+  }
+}

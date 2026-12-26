@@ -10,6 +10,7 @@ import { ADMIN_MONITORING_ROUTES, FAMILY_ROUTES } from './features/health-monito
 import { ADMIN_PATIENT_ROUTES, FAMILY_PATIENT_ROUTES, OPERATOR_PATIENT_ROUTES } from './features/patient/patient.routes';
 import { OPERATOR_ROUTES } from './features/emergency-incident/emergency-incident.routes';
 import { FAMILY_NOTIFICATION_ROUTES, OPERATOR_NOTIFICATION_ROUTES } from './features/notifications/notifications.routes';
+import { FAMILY_TRACKING_ROUTES, OPERATOR_TRACKING_ROUTES } from './features/live-tracking/live-tracking.routes';
 import {
   ADMIN_DISPATCH_ROUTES,
   OPERATOR_DISPATCH_ROUTES,
@@ -38,11 +39,11 @@ export const routes: Routes = [
     children: [
       {
         path: 'famille', canActivate: [roleGuard], data: { roles: ['FAMILY', 'ADMIN'] },
-        children: [...FAMILY_ROUTES, ...FAMILY_NOTIFICATION_ROUTES, ...FAMILY_PATIENT_ROUTES],
+        children: [...FAMILY_ROUTES, ...FAMILY_NOTIFICATION_ROUTES, ...FAMILY_PATIENT_ROUTES, ...FAMILY_TRACKING_ROUTES],
       },
       {
         path: 'operateur', canActivate: [roleGuard], data: { roles: ['OPERATOR', 'ADMIN'] },
-        children: [...OPERATOR_ROUTES, ...OPERATOR_DISPATCH_ROUTES, ...OPERATOR_NOTIFICATION_ROUTES, ...OPERATOR_PATIENT_ROUTES],
+        children: [...OPERATOR_ROUTES, ...OPERATOR_DISPATCH_ROUTES, ...OPERATOR_NOTIFICATION_ROUTES, ...OPERATOR_PATIENT_ROUTES, ...OPERATOR_TRACKING_ROUTES],
       },
       {
         path: 'ambulancier', canActivate: [roleGuard], data: { roles: ['PARAMEDIC', 'ADMIN'] },

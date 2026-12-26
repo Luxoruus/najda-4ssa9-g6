@@ -34,6 +34,7 @@ export const NAVIGATION: NavSpace[] = [
       { label: 'Alertes', path: '/famille/alertes', icon: 'notifications_active' },
       { label: 'Messages', path: '/famille/messages', icon: 'sms' },
       { label: 'Mon proche', path: '/famille/mon-proche', icon: 'badge' },
+      { label: 'Suivi ambulance', path: '/famille/suivi', icon: 'location_on' },
     ],
   },
   {
@@ -46,6 +47,7 @@ export const NAVIGATION: NavSpace[] = [
       { label: 'Dispatches', path: '/operateur/dispatches', icon: 'local_shipping' },
       { label: 'Notifications', path: '/operateur/notifications', icon: 'notifications' },
       { label: 'Patients', path: '/operateur/patients', icon: 'patient_list' },
+      { label: 'Suivi en direct', path: '/operateur/suivi', icon: 'map' },
     ],
   },
   {

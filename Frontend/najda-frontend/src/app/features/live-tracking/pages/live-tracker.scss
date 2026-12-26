@@ -1,0 +1,37 @@
+.lookup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: var(--gap-sm);
+
+  mat-form-field {
+    width: 200px;
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: var(--gap-sm);
+  align-items: start;
+
+  app-tracking-map {
+    height: 62vh;
+    min-height: 420px;
+  }
+}
+
+.stale {
+  margin: 0 0 var(--gap-sm);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--st-pending-bg);
+  color: var(--st-pending);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
