@@ -8,10 +8,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 /**
- * Configuration Feign réservée à PatientClient (attribut configuration de @FeignClient).
+ * Configuration Feign de PatientClient et HospitalClient (attribut configuration de @FeignClient).
  *
  * Attention : ne pas ajouter @Configuration ici. La classe serait trouvée par le scan de Spring
- * et l'intercepteur s'appliquerait à tous les clients Feign (y compris HospitalClient).
+ * et l'intercepteur s'appliquerait à tous les clients Feign.
  */
 public class PatientFeignConfig {
 

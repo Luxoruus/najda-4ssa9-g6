@@ -8,7 +8,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 
-@FeignClient(name = "hospital-service", url = "${najda.services.hospital-url:}")
+// Meme jeton de compte de service que pour Patient : Hospital Service verifie aussi le JWT
+@FeignClient(name = "hospital-service", url = "${najda.services.hospital-url:}", configuration = PatientFeignConfig.class)
 public interface HospitalClient {
 
     @GetMapping("/api/hospitals")
