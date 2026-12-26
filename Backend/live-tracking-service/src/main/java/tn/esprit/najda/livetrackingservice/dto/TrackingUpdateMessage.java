@@ -1,5 +1,7 @@
 package tn.esprit.najda.livetrackingservice.dto;
 
+import tn.esprit.najda.livetrackingservice.model.TargetType;
+
 import java.time.Instant;
 
 public record TrackingUpdateMessage(
@@ -13,6 +15,10 @@ public record TrackingUpdateMessage(
         Double speed,
         Double heading,
         Integer estimatedEtaSeconds,
-        Boolean arrived,
-        Instant occurredAt
+        Boolean arrived,              // true only on the message that reports the arrival
+        Instant occurredAt,
+        TargetType targetType,        // the four fields below are null for CONNECTED and patient messages
+        Double destinationLatitude,
+        Double destinationLongitude,
+        Boolean arrivalNotified       // stays true from arrival until the next leg or mission
 ) {}

@@ -29,6 +29,10 @@ Handles live ambulance/patient GPS tracking, MongoDB `2dsphere` proximity querie
 | `POST` | `/api/v1/tracking/simulator/stop/{ambulanceId}` | Dev helper: stop active simulation | `200` |
 | `WS` | `/ws/v1/tracking/live/{entityId}` | Live JSON telemetry stream (`{ambulanceId}`, `{patientId}`, `{incidentId}`, or `all`) | — |
 
+The location response and the WebSocket message also carry `targetType` (`PATIENT`/`HOSPITAL`), `destinationLatitude`, `destinationLongitude` and `arrivalNotified` (all `null` when not applicable). On the WebSocket, `arrived` is true only on the arrival message, while `arrivalNotified` stays true until the next leg or mission.
+
+`simulator/start` accepts an optional `targetType`. When omitted, an active mission keeps its leg and a new one starts on `PATIENT`. The simulator drives the real mission state, so it publishes the same events for an ambulance that has an active dispatch.
+
 - **Swagger UI:** `http://localhost:8086/swagger-ui.html`
 - **Actuator Health:** `http://localhost:8086/actuator/health`
 

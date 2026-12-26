@@ -47,6 +47,7 @@ public class GpsSimulationService {
                 request.ambulanceId(),
                 request.incidentId(),
                 request.destinationId(),
+                request.targetType(),
                 origin,
                 destination
         );

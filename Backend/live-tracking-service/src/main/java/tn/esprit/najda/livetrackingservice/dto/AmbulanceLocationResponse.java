@@ -1,5 +1,7 @@
 package tn.esprit.najda.livetrackingservice.dto;
 
+import tn.esprit.najda.livetrackingservice.model.TargetType;
+
 import java.time.Instant;
 
 public record AmbulanceLocationResponse(
@@ -13,5 +15,9 @@ public record AmbulanceLocationResponse(
         String activeDispatchId,
         Integer estimatedEtaSeconds,
         boolean trackingActive,
-        Instant lastUpdatedAt
+        Instant lastUpdatedAt,
+        TargetType targetType,        // current mission leg, null without a mission
+        Double destinationLatitude,   // null without a destination
+        Double destinationLongitude,
+        Boolean arrivalNotified       // stays true from arrival until the next leg or mission
 ) {}

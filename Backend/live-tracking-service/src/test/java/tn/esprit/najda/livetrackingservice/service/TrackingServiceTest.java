@@ -86,6 +86,9 @@ class TrackingServiceTest {
         AmbulanceLocationResponse response = trackingService.updateAmbulanceLocation("amb-001", req);
 
         assertEquals(0, response.estimatedEtaSeconds());
+        assertTrue(response.arrivalNotified());
+        assertEquals(36.8442, response.destinationLatitude());
+        assertEquals(10.3208, response.destinationLongitude());
         verify(eventPublisher).publishPositionUpdated(any(AmbulanceTracker.class));
         verify(eventPublisher).publishAmbulanceArrived(any(AmbulanceTracker.class));
         verify(eventPublisher, never()).publishEtaUpdated(any(AmbulanceTracker.class));
@@ -94,6 +97,7 @@ class TrackingServiceTest {
         verify(webSocketHandler).broadcastUpdate(wsCaptor.capture());
         assertEquals("ARRIVED", wsCaptor.getValue().messageType());
         assertTrue(wsCaptor.getValue().arrived());
+        assertTrue(wsCaptor.getValue().arrivalNotified());
     }
 
     @Test
@@ -150,7 +154,12 @@ class TrackingServiceTest {
         assertEquals("r-2", existing.getCurrentRouteId());
         assertEquals(600, existing.getLastEstimatedEtaSeconds());
         verify(eventPublisher).publishEtaUpdated(existing);
-        verify(webSocketHandler).broadcastUpdate(any(TrackingUpdateMessage.class));
+
+        TrackingUpdateMessage message = broadcastMessage();
+        assertEquals(TargetType.HOSPITAL, message.targetType());
+        assertEquals(36.8065, message.destinationLatitude());
+        assertEquals(10.1815, message.destinationLongitude());
+        assertFalse(message.arrivalNotified());
     }
 
     @Test
@@ -165,6 +174,12 @@ class TrackingServiceTest {
         assertNull(existing.getDestinationLocation());
         assertNull(existing.getLastEstimatedEtaSeconds());
         verifyNoInteractions(routeCalculationService);
+
+        TrackingUpdateMessage message = broadcastMessage();
+        assertEquals(TargetType.HOSPITAL, message.targetType());
+        assertNull(message.destinationLatitude());
+        assertNull(message.destinationLongitude());
+        assertFalse(message.arrivalNotified());
     }
 
     @Test
@@ -188,13 +203,62 @@ class TrackingServiceTest {
         when(ambulanceTrackerRepository.save(any(AmbulanceTracker.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
 
-        AmbulanceTracker tracker = trackingService.startSimulatedTracking("1", null, null, null, null);
+        AmbulanceTracker tracker = trackingService.startSimulatedTracking("1", null, null, null, null, null);
 
         assertEquals("3", tracker.getActiveIncidentId());
         assertEquals("7", tracker.getActiveDispatchId());
         assertEquals("2", tracker.getHospitalId());
         assertEquals("2", tracker.getDestinationId());
         assertEquals(TargetType.HOSPITAL, tracker.getTargetType());
+    }
+
+    @Test
+    void startSimulatedTracking_requestedHospitalLeg_replacesPatientDestinationId() {
+        AmbulanceTracker existing = patientLegTracker();
+        AmbulanceTracker tracker = simulate(existing, null, TargetType.HOSPITAL);
+
+        assertEquals(TargetType.HOSPITAL, tracker.getTargetType());
+        assertEquals("2", tracker.getDestinationId());
+        assertEquals("7", tracker.getActiveDispatchId());
+    }
+
+    @Test
+    void startSimulatedTracking_backToPatientLeg_dropsHospitalDestinationId() {
+        AmbulanceTracker existing = patientLegTracker();
+        existing.setTargetType(TargetType.HOSPITAL);
+        existing.setDestinationId("2");
+        AmbulanceTracker tracker = simulate(existing, null, TargetType.PATIENT);
+
+        assertEquals(TargetType.PATIENT, tracker.getTargetType());
+        assertNull(tracker.getDestinationId());
+    }
+
+    @Test
+    void startSimulatedTracking_newMissionDefaultsToPatientLeg() {
+        AmbulanceTracker idle = AmbulanceTracker.builder().ambulanceId("1").targetType(TargetType.HOSPITAL).build();
+
+        assertEquals(TargetType.PATIENT, simulate(idle, "42", null).getTargetType());
+    }
+
+    @Test
+    void startSimulatedTracking_newMissionAcceptsHospitalLeg() {
+        AmbulanceTracker idle = AmbulanceTracker.builder().ambulanceId("1").build();
+
+        assertEquals(TargetType.HOSPITAL, simulate(idle, null, TargetType.HOSPITAL).getTargetType());
+    }
+
+    @Test
+    void getAmbulanceLocation_exposesLegDestinationAndArrivalState() {
+        AmbulanceTracker existing = patientLegTracker();
+        existing.setArrivalNotified(true);
+        when(ambulanceTrackerRepository.findById("1")).thenReturn(Optional.of(existing));
+
+        AmbulanceLocationResponse response = trackingService.getAmbulanceLocation("1");
+
+        assertEquals(TargetType.PATIENT, response.targetType());
+        assertEquals(36.8442, response.destinationLatitude());
+        assertEquals(10.3208, response.destinationLongitude());
+        assertTrue(response.arrivalNotified());
     }
 
     @Test
@@ -206,6 +270,19 @@ class TrackingServiceTest {
         assertNull(response.latitude());
         assertNull(response.longitude());
         assertEquals("7", response.activeDispatchId());
+    }
+
+    private AmbulanceTracker simulate(AmbulanceTracker existing, String destinationId, TargetType targetType) {
+        when(ambulanceTrackerRepository.findById("1")).thenReturn(Optional.of(existing));
+        when(ambulanceTrackerRepository.save(any(AmbulanceTracker.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+        return trackingService.startSimulatedTracking("1", null, destinationId, targetType, null, null);
+    }
+
+    private TrackingUpdateMessage broadcastMessage() {
+        ArgumentCaptor<TrackingUpdateMessage> captor = ArgumentCaptor.forClass(TrackingUpdateMessage.class);
+        verify(webSocketHandler).broadcastUpdate(captor.capture());
+        return captor.getValue();
     }
 
     private AmbulanceTracker patientLegTracker() {

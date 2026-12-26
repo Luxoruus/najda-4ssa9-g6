@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import tn.esprit.najda.livetrackingservice.model.TargetType;
 
 public record SimulateRouteRequest(
         @NotBlank(message = "ambulanceId is required")
@@ -26,5 +27,8 @@ public record SimulateRouteRequest(
         Long stepIntervalMs,
 
         @Positive
-        Double speedMps
+        Double speedMps,
+
+        // Optional leg. Omitted: the active mission keeps its leg, a new one starts on PATIENT
+        TargetType targetType
 ) {}

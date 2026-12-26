@@ -39,7 +39,8 @@ public class LiveTrackingWebSocketHandler extends TextWebSocketHandler {
 
         TrackingUpdateMessage ack = new TrackingUpdateMessage(
                 "CONNECTED", "SYSTEM", channelKey, null, null,
-                null, null, null, null, null, null, Instant.now()
+                null, null, null, null, null, null, Instant.now(),
+                null, null, null, null
         );
         sendToSession(session, ack);
     }

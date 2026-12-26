@@ -98,12 +98,14 @@ public class TrackingService {
 
     /**
      * Mission start used by the GPS simulator: identifiers omitted by the request are kept
-     * from the mission the ambulance is already being tracked on.
+     * from the mission the ambulance is already being tracked on. A requested leg wins over
+     * the current one; without it, a new mission starts on the patient leg.
      */
     public AmbulanceTracker startSimulatedTracking(
             String ambulanceId,
             String incidentId,
             String destinationId,
+            TargetType targetType,
             Location origin,
             Location destination
     ) {
@@ -111,14 +113,24 @@ public class TrackingService {
                 .orElseGet(() -> AmbulanceTracker.builder().ambulanceId(ambulanceId).build());
 
         boolean active = tracker.isTrackingActive();
-        if (!active || tracker.getTargetType() == null) {
-            tracker.setTargetType(TargetType.PATIENT);
+        TargetType previous = active ? tracker.getTargetType() : null;
+        TargetType leg = targetType != null ? targetType
+                : previous != null ? previous : TargetType.PATIENT;
+
+        String keptDestinationId = destinationId;
+        if (keptDestinationId == null && active) {
+            // the current destination ID only still applies if the leg does not change
+            boolean legChanged = previous != null && previous != leg;
+            keptDestinationId = !legChanged ? tracker.getDestinationId()
+                    : leg == TargetType.HOSPITAL ? tracker.getHospitalId() : null;
         }
+
+        tracker.setTargetType(leg);
         return applyMission(
                 tracker,
                 incidentId == null && active ? tracker.getActiveIncidentId() : incidentId,
                 active ? tracker.getActiveDispatchId() : null,
-                destinationId == null && active ? tracker.getDestinationId() : destinationId,
+                keptDestinationId,
                 active ? tracker.getHospitalId() : null,
                 origin,
                 destination
@@ -167,21 +179,7 @@ public class TrackingService {
 
         AmbulanceTracker saved = ambulanceTrackerRepository.save(tracker);
 
-        Location current = saved.getCurrentLocation();
-        webSocketHandler.broadcastUpdate(new TrackingUpdateMessage(
-                "ETA_UPDATED",
-                TrackedEntityType.AMBULANCE.name(),
-                saved.getAmbulanceId(),
-                saved.getActiveIncidentId(),
-                saved.getActiveDispatchId(),
-                current != null ? current.getLatitude() : null,
-                current != null ? current.getLongitude() : null,
-                saved.getSpeed(),
-                saved.getHeading(),
-                saved.getLastEstimatedEtaSeconds(),
-                false,
-                Instant.now()
-        ));
+        webSocketHandler.broadcastUpdate(toUpdateMessage("ETA_UPDATED", saved, false, Instant.now()));
         eventPublisher.publishEtaUpdated(saved);
     }
 
@@ -307,20 +305,8 @@ public class TrackingService {
                 ? "ARRIVED"
                 : (etaChangedSignificantly ? "ETA_UPDATED" : "LOCATION_UPDATE");
 
-        webSocketHandler.broadcastUpdate(new TrackingUpdateMessage(
-                messageType,
-                TrackedEntityType.AMBULANCE.name(),
-                saved.getAmbulanceId(),
-                saved.getActiveIncidentId(),
-                saved.getActiveDispatchId(),
-                saved.getCurrentLocation().getLatitude(),
-                saved.getCurrentLocation().getLongitude(),
-                saved.getSpeed(),
-                saved.getHeading(),
-                saved.getLastEstimatedEtaSeconds(),
-                justArrived,
-                saved.getLastUpdatedAt()
-        ));
+        webSocketHandler.broadcastUpdate(
+                toUpdateMessage(messageType, saved, justArrived, saved.getLastUpdatedAt()));
 
         eventPublisher.publishPositionUpdated(saved);
         if (etaChangedSignificantly) {
@@ -375,10 +361,39 @@ public class TrackingService {
                 null,
                 null,
                 false,
-                saved.getLastUpdatedAt()
+                saved.getLastUpdatedAt(),
+                null,
+                null,
+                null,
+                null
         ));
 
         return toPatientResponse(saved);
+    }
+
+    private TrackingUpdateMessage toUpdateMessage(
+            String messageType, AmbulanceTracker t, boolean arrived, Instant occurredAt
+    ) {
+        Location current = t.getCurrentLocation();
+        Location destination = t.getDestinationLocation();
+        return new TrackingUpdateMessage(
+                messageType,
+                TrackedEntityType.AMBULANCE.name(),
+                t.getAmbulanceId(),
+                t.getActiveIncidentId(),
+                t.getActiveDispatchId(),
+                current != null ? current.getLatitude() : null,
+                current != null ? current.getLongitude() : null,
+                t.getSpeed(),
+                t.getHeading(),
+                t.getLastEstimatedEtaSeconds(),
+                arrived,
+                occurredAt,
+                t.getTargetType(),
+                destination != null ? destination.getLatitude() : null,
+                destination != null ? destination.getLongitude() : null,
+                t.isArrivalNotified()
+        );
     }
 
     private AmbulanceLocationResponse toAmbulanceResponse(AmbulanceTracker t) {
@@ -393,7 +408,11 @@ public class TrackingService {
                 t.getActiveDispatchId(),
                 t.getLastEstimatedEtaSeconds(),
                 t.isTrackingActive(),
-                t.getLastUpdatedAt()
+                t.getLastUpdatedAt(),
+                t.getTargetType(),
+                t.getDestinationLocation() != null ? t.getDestinationLocation().getLatitude() : null,
+                t.getDestinationLocation() != null ? t.getDestinationLocation().getLongitude() : null,
+                t.isArrivalNotified()
         );
     }
 
