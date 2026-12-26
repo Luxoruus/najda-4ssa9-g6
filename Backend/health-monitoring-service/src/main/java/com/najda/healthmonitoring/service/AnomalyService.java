@@ -3,6 +3,7 @@ package com.najda.healthmonitoring.service;
 import com.najda.healthmonitoring.entity.Anomaly;
 import com.najda.healthmonitoring.entity.AnomalyType;
 import com.najda.healthmonitoring.entity.Device;
+import com.najda.healthmonitoring.entity.Measurement;
 import com.najda.healthmonitoring.entity.PublishStatus;
 import com.najda.healthmonitoring.entity.Severity;
 import com.najda.healthmonitoring.event.EventPublisher;
@@ -10,6 +11,7 @@ import com.najda.healthmonitoring.exception.BadRequestException;
 import com.najda.healthmonitoring.exception.ResourceNotFoundException;
 import com.najda.healthmonitoring.repository.AnomalyRepository;
 import com.najda.healthmonitoring.repository.DeviceRepository;
+import com.najda.healthmonitoring.repository.MeasurementRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +24,7 @@ public class AnomalyService {
 
     private final AnomalyRepository anomalyRepository;
     private final DeviceRepository deviceRepository;
+    private final MeasurementRepository measurementRepository;
     private final EventPublisher eventPublisher;
 
     public List<Anomaly> findAll(Long patientId) {
@@ -42,9 +45,14 @@ public class AnomalyService {
         if (!device.isActive()) {
             throw new BadRequestException("L'appareil " + deviceId + " est désactivé");
         }
+        // Derniere position connue du patient : sans elle, Dispatch ne peut pas envoyer d'ambulance
+        Measurement last = measurementRepository.findFirstByPatientIdOrderByTimestampDesc(device.getPatientId())
+                .orElse(null);
         Anomaly anomaly = Anomaly.builder()
                 .patientId(device.getPatientId())
                 .deviceId(deviceId)
+                .latitude(last != null ? last.getLatitude() : null)
+                .longitude(last != null ? last.getLongitude() : null)
                 .type(AnomalyType.SOS)
                 .severity(Severity.CRITICAL)
                 .details("SOS déclenché manuellement")
