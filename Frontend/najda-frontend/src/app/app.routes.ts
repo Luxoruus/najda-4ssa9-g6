@@ -39,11 +39,11 @@ export const routes: Routes = [
     children: [
       {
         path: 'famille', canActivate: [roleGuard], data: { roles: ['FAMILY', 'ADMIN'] },
-        children: [...FAMILY_ROUTES, ...FAMILY_NOTIFICATION_ROUTES, ...FAMILY_PATIENT_ROUTES, ...FAMILY_TRACKING_ROUTES],
+        children: [...FAMILY_ROUTES, ...FAMILY_NOTIFICATION_ROUTES, ...FAMILY_TRACKING_ROUTES],
       },
       {
         path: 'operateur', canActivate: [roleGuard], data: { roles: ['OPERATOR', 'ADMIN'] },
-        children: [...OPERATOR_ROUTES, ...OPERATOR_DISPATCH_ROUTES, ...OPERATOR_NOTIFICATION_ROUTES, ...OPERATOR_PATIENT_ROUTES, ...OPERATOR_TRACKING_ROUTES],
+        children: [...OPERATOR_ROUTES, ...OPERATOR_DISPATCH_ROUTES, ...OPERATOR_NOTIFICATION_ROUTES, ...OPERATOR_TRACKING_ROUTES],
       },
       {
         path: 'ambulancier', canActivate: [roleGuard], data: { roles: ['PARAMEDIC', 'ADMIN'] },
@@ -56,6 +56,17 @@ export const routes: Routes = [
       {
         path: 'admin', canActivate: [roleGuard], data: { roles: ['ADMIN'] },
         children: [...ADMIN_MONITORING_ROUTES, ...ADMIN_DISPATCH_ROUTES, ...ADMIN_PATIENT_ROUTES],
+      },
+      // Patient (Nour) : pages ajoutées aux espaces Famille et Opérateur. Déclarées à part pour ne pas
+      // modifier les lignes des autres membres : si aucune page de l'espace ne correspond à l'adresse,
+      // le routeur essaie ces entrées (même chemin, même rôle).
+      {
+        path: 'famille', canActivate: [roleGuard], data: { roles: ['FAMILY', 'ADMIN'] },
+        children: FAMILY_PATIENT_ROUTES,
+      },
+      {
+        path: 'operateur', canActivate: [roleGuard], data: { roles: ['OPERATOR', 'ADMIN'] },
+        children: OPERATOR_PATIENT_ROUTES,
       },
       // accueil : l'espace du rôle de l'utilisateur connecté
       { path: '', pathMatch: 'full', redirectTo: () => inject(AuthService).homePath },
