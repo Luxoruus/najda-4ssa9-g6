@@ -26,7 +26,7 @@ import java.util.Map;
  * Le service est un "OAuth2 Resource Server" : il vérifie le jeton JWT de chaque requête
  * (signature, expiration, émetteur), puis contrôle les rôles.
  *
- * Éteinte par défaut (najda.security.enabled=false) : Dispatch appelle encore ce service sans jeton.
+ * Activée par défaut. Pour la désactiver en local : NAJDA_SECURITY_ENABLED=false.
  *
  * Limite : un utilisateur HOSPITAL n'est pas limité à son propre hôpital.
  */
@@ -42,7 +42,7 @@ public class SecurityConfig {
     // Transmission d'un dossier médical
     private static final String[] EHR_ROLES = {"OPERATOR", "HOSPITAL", "ADMIN"};
 
-    @Value("${najda.security.enabled:false}")
+    @Value("${najda.security.enabled:true}")
     private boolean securityEnabled;
 
     @Bean

@@ -136,11 +136,12 @@ class SecurityConfigTest {
     }
 
     @Test
-    @DisplayName("Interrupteur absent : sécurité éteinte par défaut")
-    void eteinteParDefaut() throws Exception {
+    @DisplayName("Interrupteur absent : sécurité activée par défaut")
+    void activeeParDefaut() throws Exception {
         try (AnnotationConfigWebApplicationContext context = context(Map.of())) {
             MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
-            assertThat(status(mvc, "GET", "/api/hospitals", null)).isEqualTo(200);
+            assertThat(status(mvc, "GET", "/api/hospitals", null)).isEqualTo(401);
+            assertThat(status(mvc, "GET", "/api/hospitals", "HOSPITAL")).isEqualTo(200);
         }
     }
 

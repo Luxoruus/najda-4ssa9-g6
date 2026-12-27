@@ -83,7 +83,7 @@ Les valeurs de `application.properties` peuvent être remplacées par des variab
 | `HEALTH_MONITORING_URL` | vide (URL directe de Health Monitoring, pour les tests locaux sans Eureka) |
 | `VITALS_ENABLED` | `true` (mettre `false` pour couper la lecture des signes vitaux) |
 | `VITALS_AUTH_ENABLED` | `true` (mettre `false` pour travailler sans Keycloak) |
-| `NAJDA_SECURITY_ENABLED` | `false` (mettre `true` pour exiger un jeton Keycloak, voir [Sécurité](#sécurité)) |
+| `NAJDA_SECURITY_ENABLED` | `true` (mettre `false` en local pour accepter les requêtes sans jeton Keycloak, voir [Sécurité](#sécurité)) |
 
 La base `hospital_db` est créée si elle n'existe pas, et les tables sont créées ou mises à jour au démarrage (`ddl-auto=update`).
 
@@ -118,7 +118,7 @@ Le service est enregistré dans Eureka sous le nom `hospital-service`. Le Gatewa
 
 ## Endpoints
 
-Toutes les routes commencent par `/api/hospitals`. Les erreurs de l'application sont renvoyées dans un format JSON commun : `timestamp`, `status`, `error`, `message`, `path`, `errors`. Le champ `errors` donne le détail par champ pour les erreurs de validation. Les `401` et `403` renvoyés par Spring Security (sécurité activée) ne suivent pas ce format : ils ont le format par défaut de Spring, sans corps JSON.
+Toutes les routes commencent par `/api/hospitals`. Les erreurs de l'application sont renvoyées dans un format JSON commun : `timestamp`, `status`, `error`, `message`, `path`, `errors`. Le champ `errors` donne le détail par champ pour les erreurs de validation. Les `401` et `403` renvoyés par Spring Security ne suivent pas ce format : ils ont le format par défaut de Spring, sans corps JSON.
 
 Toute route qui accède à la base peut aussi renvoyer `503` si MySQL est injoignable.
 
@@ -202,7 +202,17 @@ Corps du POST : `patientId` (obligatoire), `incidentId` (obligatoire), `recordRe
 
 Le service est un OAuth2 Resource Server (`security/SecurityConfig`), sur le modèle du service Patient. Il vérifie le jeton JWT Keycloak (realm `najda`), puis les rôles du claim `realm_access.roles`.
 
-**L'interrupteur est éteint par défaut**, car Dispatch appelle encore ce service sans jeton. Toutes les requêtes sont alors acceptées, et un avertissement apparaît au démarrage. Pour activer la sécurité, lancer le service avec `NAJDA_SECURITY_ENABLED=true`.
+**La sécurité est activée par défaut** : chaque requête doit porter un jeton valide dans l'en-tête `Authorization: Bearer <jeton>`, sauf la santé, les infos et Swagger.
+
+**Désactiver en local** : lancer le service avec la variable `NAJDA_SECURITY_ENABLED=false`. Toutes les requêtes sont alors acceptées sans jeton, et un avertissement apparaît au démarrage. Ce réglage est à utiliser pour le Runner Postman, car la collection n'envoie pas de jeton.
+
+```bash
+NAJDA_SECURITY_ENABLED=false ./mvnw spring-boot:run
+```
+
+Sous Windows (PowerShell) : `$env:NAJDA_SECURITY_ENABLED="false"; .\mvnw.cmd spring-boot:run`.
+
+**Appel depuis Dispatch** : pour appeler `GET /api/hospitals/nearest`, Dispatch doit envoyer un jeton de service avec le rôle `PARAMEDIC`, qui est autorisé sur cette route. Sans jeton, il reçoit un `401`.
 
 Règles quand la sécurité est activée :
 
@@ -269,7 +279,7 @@ La livraison est « au moins une fois » : si le service s'arrête entre l'envoi
 
 1. Dans la console RabbitMQ (http://localhost:15672), onglet **Queues and Streams**, créer une queue `test.hospital`.
 2. Dans la page de cette queue, section **Bindings**, la lier à l'exchange `hospital.events` avec la routing key `hospital.#`.
-3. Mettre à jour des lits :
+3. Mettre à jour des lits (service lancé avec `NAJDA_SECURITY_ENABLED=false`, sinon ajouter un jeton `HOSPITAL` ou `ADMIN`) :
 
    ```bash
    curl -X PATCH http://localhost:8084/api/hospitals/1/beds \
@@ -376,7 +386,7 @@ Le test `HospitalServiceApplicationTests` démarre le contexte Spring complet et
 
 Fichier : [`postman/Hospital_Service.postman_collection.json`](postman/Hospital_Service.postman_collection.json) (format v2.1, variable `baseUrl` = `http://localhost:8084`).
 
-Il faut l'exécuter avec le Collection Runner, dans l'ordre des dossiers, car certaines requêtes enregistrent des identifiants dans des variables de collection pour les requêtes suivantes :
+Le service doit être lancé avec `NAJDA_SECURITY_ENABLED=false`, car les requêtes n'envoient pas de jeton (voir [Sécurité](#sécurité)). Il faut l'exécuter avec le Collection Runner, dans l'ordre des dossiers, car certaines requêtes enregistrent des identifiants dans des variables de collection pour les requêtes suivantes :
 
 1. CRUD hôpitaux (10 requêtes)
 2. Nearest (5 requêtes)
@@ -402,7 +412,7 @@ Avec RabbitMQ lancé et le service démarré (les files `hospital.*` sont alors 
      ```
 
 4. Cliquer sur **Publish message**.
-5. Vérifier le résultat avec `GET http://localhost:8084/api/hospitals/1/arrivals` : une arrivée pour l'incident 201 apparaît en `ANNOUNCED`, avec la plaque `123 TUN 9999` et une ETA de 7 minutes.
+5. Vérifier le résultat avec `GET http://localhost:8084/api/hospitals/1/arrivals` (sans jeton si `NAJDA_SECURITY_ENABLED=false`) : une arrivée pour l'incident 201 apparaît en `ANNOUNCED`, avec la plaque `123 TUN 9999` et une ETA de 7 minutes.
 
 Publier une seconde fois le même message (même `eventId`) ne crée pas de doublon. Pour rejouer le test, changer l'`eventId`, ou l'`incidentId` pour obtenir une nouvelle arrivée.
 
@@ -438,7 +448,7 @@ Les captures se trouvent dans [`Documentation/Captures/hospital-service/`](../..
 
 - **Consommation RabbitMQ** : validée avec un vrai RabbitMQ 4.4.2 en local, mais avec des messages publiés à la main. Elle n'a pas encore été testée avec les vrais services Dispatch et Live Tracking.
 - L'appelant de POST /ehr n'est pas défini dans le dossier
-- **Sécurité** : éteinte par défaut tant que Dispatch n'envoie pas de jeton (voir [Sécurité](#sécurité)). Le test via le Gateway a été fait avec la sécurité désactivée.
+- **Sécurité** : activée par défaut. Dispatch doit donc envoyer un jeton de service pour appeler `/nearest` (voir [Sécurité](#sécurité)). Le test via le Gateway a été fait avec la sécurité désactivée.
 - **ETA envoyée par Dispatch** : le champ `etaMinutes` des événements de Dispatch contient le temps pour atteindre le patient, pas l'hôpital. Le service l'enregistre à l'affectation (`AmbulanceAssigned`), et de nouveau si `PatientTransportStarted` la contient. Une fois l'arrivée `EN_ROUTE`, elle est remplacée par l'ETA de Live Tracking dès le premier `EtaUpdated` reçu. L'ETA vers l'hôpital n'est pas publiée par Dispatch.
 - **Suspicion clinique** : `clinicalSuspicion` reste vide, car aucun événement ne la fournit. Seules les données de test en contiennent.
 - **Docker** : le Dockerfile du service est fourni, et le service est inclus dans le docker-compose commun de l'équipe (branche `feature/docker-compose`). Le démarrage complet avec tous les services n'a pas encore été testé.
