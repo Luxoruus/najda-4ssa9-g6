@@ -1,0 +1,108 @@
+app-tracking-map {
+  display: block;
+  position: relative;
+  min-height: 320px;
+  // Leaflet utilise des z-index jusqu'à 1000 : sans isolation la carte passerait sur la barre du haut
+  isolation: isolate;
+  border-radius: var(--radius);
+  border: 1px solid var(--najda-border);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+
+  .lt-canvas {
+    position: absolute;
+    inset: 0;
+  }
+
+  // Mode « choisir sur la carte » (ici car .lt-canvas n'a pas d'encapsulation)
+  &.picking {
+    .lt-canvas,
+    .leaflet-interactive {
+      cursor: crosshair;
+    }
+  }
+
+  // ---------- Ambulances ----------
+  .lt-amb {
+    --lt-tone: var(--najda-muted);
+    position: relative;
+    display: block;
+    width: 44px;
+    height: 44px;
+    filter: drop-shadow(0 2px 4px rgba(40, 40, 40, 0.3));
+
+    &.lt-mission { --lt-tone: var(--najda-coral-deep); }
+    &.lt-arrived { --lt-tone: var(--st-normal); }
+
+    .lt-arrow { fill: var(--lt-tone); }
+    .lt-body { fill: var(--lt-tone); stroke: #fff; stroke-width: 2.5; }
+    .lt-cross { fill: #fff; }
+
+    &.lt-selected .lt-body { stroke: var(--najda-text); stroke-width: 3; }
+  }
+
+  .lt-label {
+    position: absolute;
+    top: 42px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 1px 7px;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--najda-text);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  // ---------- Destination et points choisis ----------
+  .lt-pin {
+    display: block;
+    filter: drop-shadow(0 2px 4px rgba(40, 40, 40, 0.3));
+
+    .lt-pin-shape { fill: var(--najda-text); stroke: #fff; stroke-width: 1.5; }
+    .lt-cross { fill: #fff; }
+
+    &.lt-hospital .lt-pin-shape { fill: var(--sev-low); }
+    &.lt-patient .lt-pin-shape { fill: var(--sev-high); }
+  }
+
+  .lt-point {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    background: var(--najda-text);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: var(--shadow);
+  }
+
+  // ---------- Tracés (le CSS l'emporte sur les attributs SVG posés par Leaflet) ----------
+  path.lt-route {
+    stroke: var(--najda-coral);
+    stroke-width: 5;
+    stroke-opacity: 0.85;
+  }
+
+  path.lt-route-draft {
+    stroke: var(--sev-low);
+    stroke-width: 4;
+    stroke-dasharray: 8 8;
+  }
+
+  path.lt-radius {
+    stroke: var(--najda-coral);
+    stroke-width: 2;
+    fill: var(--najda-coral);
+    fill-opacity: 0.1;
+  }
+}

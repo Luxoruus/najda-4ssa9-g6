@@ -1,0 +1,68 @@
+<header class="topbar">
+  <a class="brand" routerLink="/" aria-label="Najda — accueil">
+    <app-logo [size]="30" />
+  </a>
+
+  <nav class="spaces">
+    @for (space of navigation; track space.role) {
+      <a class="space-pill" [routerLink]="space.links[0].path" [class.active]="activeSpace() === space">
+        <mat-icon>{{ space.icon }}</mat-icon>
+        <span>{{ space.label }}</span>
+      </a>
+    }
+  </nav>
+
+  <div class="actions">
+    @if (patientContext.locked) {
+      <!-- famille / personne âgée : patient fixé par le compte Keycloak -->
+      <div class="patient locked" matTooltip="Patient associé à votre compte">
+        <span class="avatar-mini"><mat-icon>person</mat-icon></span>
+        <span class="patient-label">Patient #</span><strong>{{ patientContext.patientId() }}</strong>
+      </div>
+    } @else {
+      <div class="patient" matTooltip="Patient consulté">
+        <span class="avatar-mini"><mat-icon>person</mat-icon></span>
+        <span class="patient-label">Patient #</span>
+        <input type="number" min="1" [value]="patientContext.patientId()"
+               (change)="onPatientInput($any($event.target).value)" aria-label="Numéro du patient">
+        <button class="step" (click)="changePatient(-1)" aria-label="Patient précédent"><mat-icon>chevron_left</mat-icon></button>
+        <button class="step" (click)="changePatient(1)" aria-label="Patient suivant"><mat-icon>chevron_right</mat-icon></button>
+      </div>
+    }
+    @if (showAlertsBell) {
+      <a class="round" routerLink="/famille/alertes" matTooltip="Alertes de la dernière heure"
+         [matBadge]="recentAlerts() || null" matBadgeColor="warn" matBadgeSize="small">
+        <mat-icon>notifications</mat-icon>
+      </a>
+    }
+    <button class="round avatar" [matMenuTriggerFor]="userMenu" [matTooltip]="auth.displayName"
+            aria-label="Mon compte">
+      <span class="initials">{{ initials }}</span>
+    </button>
+    <mat-menu #userMenu="matMenu" xPosition="before">
+      <div class="user-card" (click)="$event.stopPropagation()">
+        <strong>{{ auth.displayName }}</strong>
+        <span>{{ auth.roleLabels }}</span>
+      </div>
+      @if (auth.enabled) {
+        <button mat-menu-item (click)="auth.logout()"><mat-icon>logout</mat-icon> Se déconnecter</button>
+      }
+    </mat-menu>
+  </div>
+</header>
+
+@if (activeSpace(); as space) {
+  @if (space.links.length > 1) {
+    <nav class="subnav">
+      @for (link of space.links; track link.path) {
+        <a class="sub-pill" [routerLink]="link.path" routerLinkActive="active">
+          <mat-icon>{{ link.icon }}</mat-icon>{{ link.label }}
+        </a>
+      }
+    </nav>
+  }
+}
+
+<main class="content">
+  <router-outlet />
+</main>

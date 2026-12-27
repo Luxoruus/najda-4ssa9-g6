@@ -1,0 +1,151 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <h1>Équipages &amp; gardes</h1>
+      <p>Gestion des équipes médicales (chauffeur, ambulancier, médecin) et affectation aux véhicules</p>
+    </div>
+    <div class="header-actions">
+      <mat-slide-toggle [checked]="activeOnly()" (change)="activeOnly.set($event.checked)">
+        Gardes actives uniquement
+      </mat-slide-toggle>
+      <button mat-flat-button (click)="showCreate.set(!showCreate())">
+        <mat-icon>{{ showCreate() ? 'close' : 'group_add' }}</mat-icon>
+        {{ showCreate() ? 'Fermer' : 'Nouvel équipage' }}
+      </button>
+    </div>
+  </div>
+
+  @if (showCreate()) {
+    <mat-card appearance="outlined" class="form-card">
+      <h2>Créer un équipage</h2>
+      <form [formGroup]="createForm" (ngSubmit)="createCrew()" class="crew-form">
+        <mat-form-field appearance="outline" class="wide">
+          <mat-label>Nom de l'équipage</mat-label>
+          <input matInput formControlName="name" placeholder="Équipe Echo El Menzah">
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Ambulance (optionnel)</mat-label>
+          <mat-select formControlName="ambulanceId">
+            <mat-option [value]="null">Aucune</mat-option>
+            @for (a of ambulances(); track a.id) {
+              <mat-option [value]="a.id">{{ a.plateNumber }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="wide">
+          <mat-label>Premier membre (nom complet)</mat-label>
+          <input matInput formControlName="memberFullName" placeholder="Youssef Ben Ali">
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Rôle</mat-label>
+          <mat-select formControlName="memberRole">
+            @for (r of roles; track r) {
+              <mat-option [value]="r">{{ roleLabels[r] }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Téléphone</mat-label>
+          <input matInput formControlName="memberPhone" placeholder="+216 55 000 000">
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>ID Keycloak</mat-label>
+          <input matInput formControlName="memberKeycloakUserId" placeholder="paramedic-youssef">
+        </mat-form-field>
+        <mat-slide-toggle formControlName="active">Garde active</mat-slide-toggle>
+        <button mat-flat-button type="submit" [disabled]="saving()">
+          <mat-icon>save</mat-icon> Créer
+        </button>
+      </form>
+    </mat-card>
+  }
+
+  @if (unreachable()) {
+    <mat-card appearance="outlined">
+      <p class="empty-state">Le service Ambulance &amp; Dispatch est injoignable.</p>
+    </mat-card>
+  } @else {
+    <div class="crews-grid">
+      @for (c of crews(); track c.id) {
+        <mat-card appearance="outlined" class="crew-card">
+          <div class="crew-head">
+            <div>
+              <h2>{{ c.name }}</h2>
+              <span class="sub">
+                @if (c.ambulancePlateNumber) {
+                  Ambulance <strong>{{ c.ambulancePlateNumber }}</strong>
+                } @else { Non affecté }
+                @if (c.shiftStart && c.shiftEnd) {
+                  · Garde {{ c.shiftStart | date: 'HH:mm' }} → {{ c.shiftEnd | date: 'HH:mm' }}
+                }
+              </span>
+            </div>
+            <mat-slide-toggle [checked]="c.active" (change)="toggleActivation(c, $event.checked)">
+              {{ c.active ? 'Actif' : 'Inactif' }}
+            </mat-slide-toggle>
+          </div>
+
+          <ul class="members">
+            @for (m of c.members; track m.id) {
+              <li>
+                <span class="role-badge" [class]="m.role">{{ roleLabels[m.role] }}</span>
+                <div class="member-info">
+                  <strong>{{ m.fullName }}</strong>
+                  <span class="sub">
+                    {{ m.phone || '—' }}
+                    @if (m.keycloakUserId) { · {{ m.keycloakUserId }} }
+                  </span>
+                </div>
+                <button mat-icon-button matTooltip="Retirer ce membre"
+                        [disabled]="c.members.length <= 1"
+                        (click)="removeMember(c, m)">
+                  <mat-icon>person_remove</mat-icon>
+                </button>
+              </li>
+            }
+          </ul>
+
+          @if (addingMemberForCrewId() === c.id) {
+            <form [formGroup]="memberForm" (ngSubmit)="addMember(c.id)" class="member-form">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Nom complet</mat-label>
+                <input matInput formControlName="fullName">
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Rôle</mat-label>
+                <mat-select formControlName="role">
+                  @for (r of roles; track r) {
+                    <mat-option [value]="r">{{ roleLabels[r] }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Téléphone</mat-label>
+                <input matInput formControlName="phone">
+              </mat-form-field>
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>ID Keycloak</mat-label>
+                <input matInput formControlName="keycloakUserId">
+              </mat-form-field>
+              <button mat-flat-button type="submit">Ajouter</button>
+            </form>
+          }
+
+          <div class="crew-actions">
+            <button mat-stroked-button (click)="openAddMember(c.id)">
+              <mat-icon>{{ addingMemberForCrewId() === c.id ? 'close' : 'person_add' }}</mat-icon>
+              {{ addingMemberForCrewId() === c.id ? 'Annuler' : 'Ajouter membre' }}
+            </button>
+            <button mat-icon-button matTooltip="Supprimer l'équipage" (click)="deleteCrew(c)">
+              <mat-icon>delete</mat-icon>
+            </button>
+          </div>
+        </mat-card>
+      } @empty {
+        <mat-card appearance="outlined" class="full-span">
+          <p class="empty-state">Aucun équipage enregistré</p>
+        </mat-card>
+      }
+    </div>
+  }
+</div>

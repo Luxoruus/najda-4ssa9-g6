@@ -1,0 +1,77 @@
+<div class="page">
+  <app-page-header title="Lits" subtitle="Lits libres par spécialité dans l'établissement.">
+    <div class="field hospital-field">
+      <label id="hospital-label">Hôpital</label>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-select [value]="hospitalId()" (selectionChange)="selectHospital($event.value)"
+                    [disabled]="hospitals().length === 0" placeholder="Choisir un hôpital"
+                    aria-labelledby="hospital-label">
+          @for (h of hospitals(); track h.id) {
+            <mat-option [value]="h.id">{{ h.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </app-page-header>
+
+  @if (error(); as message) {
+    <section class="n-card">
+      <app-state-panel kind="error" title="Lits indisponibles" [message]="message" (retry)="retry()" />
+    </section>
+  } @else if (noHospital()) {
+    <section class="n-card">
+      <app-state-panel title="Aucun hôpital enregistré"
+                       message="Les lits s'afficheront dès qu'un hôpital sera ajouté." />
+    </section>
+  } @else if (loading()) {
+    <div class="grid bed-grid" role="status" aria-label="Chargement des lits">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="skeleton sk-card"></div>
+      }
+    </div>
+  } @else if (beds().length === 0) {
+    <section class="n-card">
+      <app-state-panel title="Aucun lit enregistré"
+                       message="Cet hôpital n'a pas encore de lits déclarés par spécialité." />
+    </section>
+  } @else {
+    <!-- Chiffres clés -->
+    <div class="kpis kpi-row">
+      <div class="kpi"><span class="kpi-icon green"><mat-icon>bed</mat-icon></span>
+        <div><strong>{{ kpis().available }}</strong><span>Lits libres</span></div></div>
+      <div class="kpi"><span class="kpi-icon blue"><mat-icon>airline_seat_flat</mat-icon></span>
+        <div><strong>{{ kpis().occupied }}</strong><span>Lits occupés</span></div></div>
+      <div class="kpi"><span class="kpi-icon red"><mat-icon>block</mat-icon></span>
+        <div><strong>{{ kpis().full }}</strong><span>Spécialités sans lit libre</span></div></div>
+    </div>
+
+    <div class="grid bed-grid">
+      @for (b of beds(); track b.id) {
+        <section class="n-card" [class]="'level-' + b.level">
+          <h2 class="n-card-title">{{ b.specialtyName }}</h2>
+
+          <div class="count-row">
+            <button mat-icon-button class="step" disabledInteractive [disabled]="!canChange(b, -1)"
+                    (click)="change(b, -1)" [attr.aria-label]="'Retirer un lit libre : ' + b.specialtyName">
+              <mat-icon>remove</mat-icon>
+            </button>
+            <div class="count">
+              <div><strong>{{ b.availableBeds }}</strong> / {{ b.totalBeds }}</div>
+              <span class="muted">lits libres</span>
+            </div>
+            <button mat-icon-button class="step" disabledInteractive [disabled]="!canChange(b, 1)"
+                    (click)="change(b, 1)" [attr.aria-label]="'Ajouter un lit libre : ' + b.specialtyName">
+              <mat-icon>add</mat-icon>
+            </button>
+          </div>
+
+          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="b.rate"
+               [attr.aria-label]="'Taux d\'occupation : ' + b.specialtyName">
+            <div class="fill" [style.width.%]="b.rate"></div>
+          </div>
+          <p class="rate">{{ b.totalBeds === 0 ? 'Aucun lit dans cette spécialité' : 'Occupation : ' + b.rate + ' %' }}</p>
+        </section>
+      }
+    </div>
+  }
+</div>

@@ -1,0 +1,172 @@
+{
+  "info": {
+    "name": "Najda - Ambulance & Dispatch Service (v1 - Port 8085)",
+    "_postman_id": "a7b8c9d0-4ssa9-g6-ambulance-dispatch-v1",
+    "description": "Collection Postman /api/v1 conforme au dossier technique (PostGIS, patientId au centre, Hospital Feign, RabbitMQ).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8085" }
+  ],
+  "item": [
+    {
+      "name": "1. Ambulances (/api/v1/ambulances)",
+      "item": [
+        {
+          "name": "Lister toutes les ambulances",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/ambulances" }
+        },
+        {
+          "name": "Créer une ambulance",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plateNumber\": \"SAMU-TUN-09\",\n  \"type\": \"MEDICALIZED\",\n  \"status\": \"AVAILABLE\",\n  \"baseName\": \"Base Lac 2\",\n  \"latitude\": 36.8430,\n  \"longitude\": 10.2650\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/ambulances"
+          }
+        },
+        {
+          "name": "Consulter une ambulance",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/ambulances/1" }
+        },
+        {
+          "name": "Changer statut ambulance",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"status\": \"AVAILABLE\" }" },
+            "url": "{{baseUrl}}/api/v1/ambulances/5/status"
+          }
+        },
+        {
+          "name": "Mettre à jour position GPS",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"latitude\": 36.8150, \"longitude\": 10.1700 }" },
+            "url": "{{baseUrl}}/api/v1/ambulances/1/location"
+          }
+        },
+        {
+          "name": "Rechercher ambulances les plus proches",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/ambulances/nearest?lat=36.8350&lng=10.1750&radiusKm=25&onlyWithActiveCrew=true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Crews (/api/v1/crews)",
+      "item": [
+        {
+          "name": "Lister les équipages",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/crews?active=true" }
+        },
+        {
+          "name": "Créer un équipage et l'affecter à l'ambulance 5",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Équipe Echo Manouba\",\n  \"ambulanceId\": 5,\n  \"active\": true,\n  \"members\": [\n    { \"fullName\": \"Tarek Ben Salah\", \"role\": \"DRIVER\", \"phone\": \"+216 55 900 001\", \"keycloakUserId\": \"driver-tarek\" },\n    { \"fullName\": \"Mouna Haddad\", \"role\": \"PARAMEDIC\", \"phone\": \"+216 55 900 002\", \"keycloakUserId\": \"paramedic-mouna\" }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/crews"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Dispatches (/api/v1/dispatches)",
+      "item": [
+        {
+          "name": "Affectation manuelle (opérateur)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": 4,\n  \"ambulanceId\": 2,\n  \"incidentId\": 2002,\n  \"pickupLat\": 36.8600,\n  \"pickupLng\": 10.1900,\n  \"patientAddress\": \"Ariana Ville\",\n  \"severity\": \"HIGH\",\n  \"requiredSpecialty\": \"TRAUMATOLOGY\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/dispatches"
+          }
+        },
+        {
+          "name": "Affectation automatique (PostGIS + Hospital Feign)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": 3,\n  \"incidentId\": 2001,\n  \"pickupLat\": 36.8350,\n  \"pickupLng\": 10.1750,\n  \"patientAddress\": \"14 Avenue Mohamed V, Tunis\",\n  \"severity\": \"CRITICAL\",\n  \"requiredSpecialty\": \"CARDIOLOGY\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/dispatches/auto"
+          }
+        },
+        {
+          "name": "Missions d'un Patient (patientId=1)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/dispatches/patient/1" }
+        },
+        {
+          "name": "Mission courante (ambulancier)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/dispatches/current?paramedicUserId=paramedic-nourhene" }
+        },
+        {
+          "name": "Avancer statut mission (ON_SITE)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"status\": \"ON_SITE\" }" },
+            "url": "{{baseUrl}}/api/v1/dispatches/2/status"
+          }
+        },
+        {
+          "name": "Annuler une mission",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{ \"reason\": \"Fausse alerte confirmée\" }" },
+            "url": "{{baseUrl}}/api/v1/dispatches/2/cancel"
+          }
+        },
+        {
+          "name": "Statistiques",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/dispatches/stats" }
+        }
+      ]
+    },
+    {
+      "name": "4. Events & Actuator",
+      "item": [
+        {
+          "name": "Outbox Events",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/events/outbox" }
+        },
+        {
+          "name": "Simuler IncidentCreated",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"evt-demo-55\",\n  \"patientId\": 5,\n  \"incidentId\": 3005,\n  \"latitude\": 36.8790,\n  \"longitude\": 10.3200,\n  \"address\": \"La Marsa\",\n  \"severity\": \"CRITICAL\",\n  \"requiredSpecialty\": \"CARDIOLOGY\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/events/simulate/incident-created"
+          }
+        },
+        {
+          "name": "Actuator Health",
+          "request": { "method": "GET", "url": "{{baseUrl}}/actuator/health" }
+        },
+        {
+          "name": "Actuator Info",
+          "request": { "method": "GET", "url": "{{baseUrl}}/actuator/info" }
+        }
+      ]
+    }
+  ]
+}
