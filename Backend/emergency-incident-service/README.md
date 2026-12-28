@@ -109,3 +109,39 @@ RabbitMQ Management (http://localhost:15672, guest/guest) → Exchanges → `mon
 - Payload : `{"eventId":"test-1","eventType":"FallDetected","patientId":1,"severity":"CRITICAL","latitude":36.8065,"longitude":10.1815}`
 
 `GET /api/v1/alerts` montre l'alerte. 30 s plus tard, `GET /api/v1/incidents` montre l'incident `OPEN` et le message `IncidentCreated` part sur `incident.events`.
+
+## Collection Postman
+
+Fichier : [`postman/Incident_Service.postman_collection.json`](postman/Incident_Service.postman_collection.json) (format v2.1).
+
+Les requêtes passent par la Gateway (`http://localhost:8080`) avec un jeton Keycloak. Toute la plateforme doit être lancée : `docker compose --profile apps up -d` depuis `Backend/`.
+
+Lancer les 14 requêtes dans l'ordre : la première récupère le jeton, la troisième garde le numéro de l'incident pour les suivantes.
+
+| Requêtes | Ce qui est vérifié | Code attendu |
+|---|---|---|
+| 01, 13 | Jeton de l'opérateur, puis de la famille | 200 |
+| 02 | Appel sans jeton | 401 |
+| 03 | Créer un incident pour le patient 3 | 201 |
+| 04 | Deuxième incident pour le même patient | 409 |
+| 05 | Motif absent | 400 |
+| 06, 08, 11 | Fiche, liste, historique | 200 |
+| 07 | Incident inconnu | 404 |
+| 09 | Modifier la priorité | 200 |
+| 10 | Clôturer un incident pas encore terminé | 409 |
+| 12 | Annuler l'incident | 200 |
+| 14 | La famille demande la liste des incidents | 403 |
+
+La requête 12 annule l'incident créé : la collection peut donc être relancée depuis le début.
+
+## Captures
+
+Les captures se trouvent dans [`Documentation/Captures/emergency-incident-service/`](../../Documentation/Captures/emergency-incident-service/).
+
+### Incident créé automatiquement après une chute
+
+![Supervision des incidents](../../Documentation/Captures/emergency-incident-service/frontend-01-incidents.png)
+
+### Création manuelle d'un incident
+
+![Nouvel incident](../../Documentation/Captures/emergency-incident-service/frontend-02-nouvel-incident.png)
