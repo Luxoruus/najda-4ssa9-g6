@@ -206,10 +206,10 @@ services:
 
   health-monitoring-service:
     profiles: ["apps"]
+    image: najda/health-monitoring-service
     build:
-      <<: *spring-build
-      args:
-        SERVICE: health-monitoring-service
+      context: ./health-monitoring-service   # Dockerfile du service (multi-stage)
+      dockerfile: Dockerfile
     environment:
       <<: [*spring-common, *keycloak-jwt]
       SPRING_MONGODB_URI: mongodb://mongo-health:27017/najda_health_monitoring

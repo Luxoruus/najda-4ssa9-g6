@@ -1,0 +1,686 @@
+{
+  "info": {
+    "_postman_id": "5b1c7a52-3f0e-4c1f-9a55-6e2d7f0b8301",
+    "name": "Najda - Emergency (Incident) Service",
+    "description": "Execution de l'API Incident a travers l'API Gateway, avec un jeton Keycloak. Lancer les requetes dans l'ordre.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "01 Jeton operateur (a lancer en premier)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Jeton obtenu\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.collectionVariables.set(\"token\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password",
+              "type": "text"
+            },
+            {
+              "key": "client_id",
+              "value": "najda-postman",
+              "type": "text"
+            },
+            {
+              "key": "username",
+              "value": "operateur",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{motDePasse}}",
+              "type": "text"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{keycloak}}/realms/najda/protocol/openid-connect/token",
+          "host": [
+            "{{keycloak}}"
+          ],
+          "path": [
+            "realms",
+            "najda",
+            "protocol",
+            "openid-connect",
+            "token"
+          ]
+        },
+        "description": "Demande un jeton JWT a Keycloak et le garde dans la variable token. Valide 15 minutes."
+      },
+      "response": []
+    },
+    {
+      "name": "02 Sans jeton : 401",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 401\", function () {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents"
+          ]
+        },
+        "description": "La Gateway refuse une requete sans jeton.",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 Creer un incident : 201",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 201\", function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "if (pm.response.code === 201) {",
+              "    pm.collectionVariables.set(\"incidentId\", pm.response.json().id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents"
+          ]
+        },
+        "description": "Cree un incident pour le patient 3 et garde son numero dans incidentId.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patientId\": 3,\n  \"priority\": \"HIGH\",\n  \"reason\": \"Appel de la famille : malaise\",\n  \"latitude\": 36.8065,\n  \"longitude\": 10.1815\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 Meme patient encore : 409",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents"
+          ]
+        },
+        "description": "Un seul incident actif par patient.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patientId\": 3,\n  \"priority\": \"HIGH\",\n  \"reason\": \"Appel de la famille : malaise\",\n  \"latitude\": 36.8065,\n  \"longitude\": 10.1815\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 Motif absent : 400",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 400\", function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents"
+          ]
+        },
+        "description": "La validation refuse un motif manquant.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patientId\": 3,\n  \"priority\": \"HIGH\",\n  \"latitude\": 36.8065,\n  \"longitude\": 10.1815\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 Consulter l'incident : 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents/{{incidentId}}",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents",
+            "{{incidentId}}"
+          ]
+        },
+        "description": "Fiche complete : dossier medical, ambulance, statut."
+      },
+      "response": []
+    },
+    {
+      "name": "07 Incident inconnu : 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 404\", function () {",
+              "    pm.response.to.have.status(404);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents/999999",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents",
+            "999999"
+          ]
+        },
+        "description": "Aucun incident avec ce numero."
+      },
+      "response": []
+    },
+    {
+      "name": "08 Lister les incidents : 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents?priority=HIGH",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents"
+          ],
+          "query": [
+            {
+              "key": "priority",
+              "value": "HIGH"
+            }
+          ]
+        },
+        "description": "Liste filtree par priorite."
+      },
+      "response": []
+    },
+    {
+      "name": "09 Changer la priorite : 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents/{{incidentId}}/priority",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents",
+            "{{incidentId}}",
+            "priority"
+          ]
+        },
+        "description": "PATCH : modification partielle.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"priority\": \"CRITICAL\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10 Cloturer trop tot : 409",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 409\", function () {",
+              "    pm.response.to.have.status(409);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents/{{incidentId}}/close",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents",
+            "{{incidentId}}",
+            "close"
+          ]
+        },
+        "description": "Transition interdite : l'equipe n'est pas encore sur place.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Test\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11 Historique : 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents/{{incidentId}}/history",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents",
+            "{{incidentId}}",
+            "history"
+          ]
+        },
+        "description": "Chaque changement, avec son auteur et sa date."
+      },
+      "response": []
+    },
+    {
+      "name": "12 Annuler l'incident : 200",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents/{{incidentId}}/cancel",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents",
+            "{{incidentId}}",
+            "cancel"
+          ]
+        },
+        "description": "Libere le patient 3 : la collection peut etre relancee.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Fin de la demonstration\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "13 Jeton famille",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Jeton obtenu\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.collectionVariables.set(\"tokenFamille\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "password",
+              "type": "text"
+            },
+            {
+              "key": "client_id",
+              "value": "najda-postman",
+              "type": "text"
+            },
+            {
+              "key": "username",
+              "value": "famille",
+              "type": "text"
+            },
+            {
+              "key": "password",
+              "value": "{{motDePasse}}",
+              "type": "text"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{keycloak}}/realms/najda/protocol/openid-connect/token",
+          "host": [
+            "{{keycloak}}"
+          ],
+          "path": [
+            "realms",
+            "najda",
+            "protocol",
+            "openid-connect",
+            "token"
+          ]
+        },
+        "description": "Jeton d'un compte FAMILY, garde dans tokenFamille."
+      },
+      "response": []
+    },
+    {
+      "name": "14 La famille lit les incidents : 403",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Statut 403\", function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{gateway}}/api/v1/incidents",
+          "host": [
+            "{{gateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "incidents"
+          ]
+        },
+        "description": "Connectee, mais sans le role necessaire.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{tokenFamille}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloak",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "motDePasse",
+      "value": "najda2026"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "tokenFamille",
+      "value": ""
+    },
+    {
+      "key": "incidentId",
+      "value": ""
+    }
+  ]
+}
