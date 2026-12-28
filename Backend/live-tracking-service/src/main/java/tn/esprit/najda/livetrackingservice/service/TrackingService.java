@@ -29,6 +29,9 @@ import java.util.Optional;
 public class TrackingService {
 
     private static final double DEFAULT_URBAN_SPEED_MPS = 12.5; // ~45 km/h
+    // used only for an ambulance that has never sent a GPS position
+    private static final double DEFAULT_ORIGIN_LATITUDE = 36.8065;
+    private static final double DEFAULT_ORIGIN_LONGITUDE = 10.1815;
 
     private final AmbulanceTrackerRepository ambulanceTrackerRepository;
     private final PatientTrackerRepository patientTrackerRepository;
@@ -126,7 +129,8 @@ public class TrackingService {
         }
 
         tracker.setTargetType(leg);
-        return applyMission(
+        tracker.setSpeed(0);
+        AmbulanceTracker saved = applyMission(
                 tracker,
                 incidentId == null && active ? tracker.getActiveIncidentId() : incidentId,
                 active ? tracker.getActiveDispatchId() : null,
@@ -135,6 +139,8 @@ public class TrackingService {
                 origin,
                 destination
         );
+        webSocketHandler.broadcastUpdate(toUpdateMessage("ETA_UPDATED", saved, false, Instant.now()));
+        return saved;
     }
 
     /**
@@ -142,7 +148,7 @@ public class TrackingService {
      * Without hospital coordinates the patient destination is dropped, so that it cannot
      * be reported as an arrival at the hospital.
      */
-    public void startHospitalTransport(
+    public AmbulanceTracker startHospitalTransport(
             String ambulanceId,
             String dispatchId,
             String incidentId,
@@ -154,7 +160,7 @@ public class TrackingService {
                 : ambulanceTrackerRepository.findByActiveDispatchId(dispatchId);
         if (found.isEmpty() && (ambulanceId == null || ambulanceId.isBlank())) {
             log.warn("No tracker for transport start (dispatch={})", dispatchId);
-            return;
+            return null;
         }
         AmbulanceTracker tracker = found
                 .orElseGet(() -> AmbulanceTracker.builder().ambulanceId(ambulanceId).build());
@@ -170,6 +176,7 @@ public class TrackingService {
             tracker.setDestinationId(hospitalId);
         }
         tracker.setTargetType(TargetType.HOSPITAL);
+        tracker.setSpeed(0);
         tracker.setDestinationLocation(hospital);
         tracker.setTrackingActive(true);
         tracker.setArrivalNotified(false);
@@ -181,6 +188,54 @@ public class TrackingService {
 
         webSocketHandler.broadcastUpdate(toUpdateMessage("ETA_UPDATED", saved, false, Instant.now()));
         eventPublisher.publishEtaUpdated(saved);
+        return saved;
+    }
+
+    /** Where a simulated leg starts: tracked position, else the one reported by Dispatch, else Tunis. */
+    public Location resolveOrigin(String ambulanceId, Location reported) {
+        Location from = ambulanceTrackerRepository.findById(ambulanceId)
+                .map(AmbulanceTracker::getCurrentLocation)
+                .orElse(reported);
+        return Location.builder()
+                .latitude(from != null ? from.getLatitude() : DEFAULT_ORIGIN_LATITUDE)
+                .longitude(from != null ? from.getLongitude() : DEFAULT_ORIGIN_LONGITUDE)
+                .timestamp(Instant.now())
+                .build();
+    }
+
+    /** Current leg of the ambulance, null without a mission. */
+    public TargetType currentLeg(String ambulanceId) {
+        return ambulanceTrackerRepository.findById(ambulanceId)
+                .map(AmbulanceTracker::getTargetType)
+                .orElse(null);
+    }
+
+    /** The ambulance stops moving (end of a leg): the views no longer show the last simulated speed. */
+    public void holdAmbulance(String ambulanceId) {
+        ambulanceTrackerRepository.findById(ambulanceId)
+                .filter(tracker -> tracker.getSpeed() > 0)
+                .ifPresent(tracker -> {
+                    tracker.setSpeed(0);
+                    AmbulanceTracker saved = ambulanceTrackerRepository.save(tracker);
+                    webSocketHandler.broadcastUpdate(
+                            toUpdateMessage("LOCATION_UPDATE", saved, false, Instant.now()));
+                });
+    }
+
+    public List<String> ambulancesOnDispatch(String dispatchId) {
+        return ambulanceTrackerRepository.findAllByActiveDispatchId(dispatchId).stream()
+                .map(AmbulanceTracker::getAmbulanceId)
+                .toList();
+    }
+
+    public Optional<String> ambulanceOnIncident(String incidentId) {
+        return ambulanceTrackerRepository.findByActiveIncidentId(incidentId)
+                .map(AmbulanceTracker::getAmbulanceId);
+    }
+
+    /** Releases one ambulance, for instance when its mission is reassigned to another. */
+    public void clearMissionTracking(String ambulanceId) {
+        ambulanceTrackerRepository.findById(ambulanceId).ifPresent(this::clearMissionState);
     }
 
     private AmbulanceTracker applyMission(
@@ -240,6 +295,7 @@ public class TrackingService {
         tracker.setCurrentRouteId(null);
         tracker.setLastEstimatedEtaSeconds(null);
         tracker.setArrivalNotified(false);
+        tracker.setSpeed(0);
         ambulanceTrackerRepository.save(tracker);
     }
 

@@ -17,6 +17,23 @@
   --mat-form-field-container-vertical-padding: 8px;
 }
 
+.sim-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--st-normal-bg);
+  color: var(--st-normal);
+  font-weight: 600;
+
+  &.warning {
+    background: var(--st-pending-bg);
+    color: var(--st-pending);
+  }
+}
+
 .hero-card {
   padding: 20px;
   margin-bottom: 16px;

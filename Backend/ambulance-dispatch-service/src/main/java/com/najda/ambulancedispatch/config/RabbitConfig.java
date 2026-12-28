@@ -29,6 +29,7 @@ public class RabbitConfig {
 
     public static final String RK_AMBULANCE_ASSIGNED = "dispatch.ambulance.assigned";
     public static final String RK_NO_AMBULANCE = "dispatch.no.ambulance";
+    public static final String RK_AMBULANCE_ENROUTE = "dispatch.ambulance.enroute";
     public static final String RK_AMBULANCE_ONSITE = "dispatch.ambulance.onsite";
     public static final String RK_TRANSPORT_STARTED = "dispatch.transport.started";
     public static final String RK_PATIENT_DELIVERED = "dispatch.patient.delivered";

@@ -12,5 +12,7 @@ public interface AmbulanceTrackerRepository extends MongoRepository<AmbulanceTra
 
     Optional<AmbulanceTracker> findByActiveDispatchId(String dispatchId);
 
+    List<AmbulanceTracker> findAllByActiveDispatchId(String dispatchId);
+
     List<AmbulanceTracker> findByTrackingActiveTrue();
 }

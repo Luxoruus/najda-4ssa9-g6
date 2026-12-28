@@ -13,6 +13,7 @@ import tn.esprit.najda.livetrackingservice.model.Location;
 import tn.esprit.najda.livetrackingservice.model.AmbulanceTracker;
 import tn.esprit.najda.livetrackingservice.model.ProcessedEvent;
 import tn.esprit.najda.livetrackingservice.repository.ProcessedEventRepository;
+import tn.esprit.najda.livetrackingservice.service.GpsSimulationService;
 import tn.esprit.najda.livetrackingservice.service.TrackingService;
 
 import java.time.Instant;
@@ -31,6 +32,8 @@ class TrackingEventListenerTest {
     private TrackingEventPublisher eventPublisher;
     @Mock
     private ProcessedEventRepository processedEventRepository;
+    @Mock
+    private GpsSimulationService simulationService;
 
     @InjectMocks
     private TrackingEventListener listener;
@@ -91,7 +94,7 @@ class TrackingEventListenerTest {
     @Test
     void onPatientTransportStarted_retargetsOnceAndMarksProcessed() {
         PatientTransportStartedEvent event = new PatientTransportStartedEvent(
-                "evt-t1", "PatientTransportStarted", "7", "3", "1", "2", 36.80, 10.18, Instant.now()
+                "evt-t1", "PatientTransportStarted", "7", "3", "1", "2", 36.81, 10.17, 36.80, 10.18, Instant.now()
         );
         when(processedEventRepository.existsById("evt-t1")).thenReturn(false, true);
 

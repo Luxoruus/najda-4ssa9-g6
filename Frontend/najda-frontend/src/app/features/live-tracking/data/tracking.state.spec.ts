@@ -1,7 +1,7 @@
 import { AmbulanceLocation, TrackingMessage } from './tracking.models';
 import {
-  activityOf, AmbulanceState, applyLocation, applyMessage, Fleet, hasArrived, matches, remainingSeconds,
-  selectAmbulance,
+  activityOf, AmbulanceState, applyLocation, applyMessage, Fleet, hasArrived, matches, recentlyMovingMission,
+  remainingSeconds, selectAmbulance,
 } from './tracking.state';
 
 const T0 = Date.parse('2026-12-26T10:00:00Z');
@@ -203,5 +203,27 @@ describe('tracking state', () => {
     expect(selectAmbulance(fleet, { kind: 'incident', id: '3' })!.id).toBe('2');
     expect(selectAmbulance(fleet, { kind: 'ambulance', id: '1' })!.id).toBe('1');
     expect(selectAmbulance(fleet, { kind: 'incident', id: '99' })).toBeNull();
+  });
+});
+
+describe('recentlyMovingMission', () => {
+  const fleetOf = (...messages: TrackingMessage[]): Fleet =>
+    messages.reduce<Fleet>((fleet, m) => applyMessage(fleet, m, T0), new Map());
+
+  it('prefers the moving ambulance, then the most recently seen one', () => {
+    const later = '2026-12-26T10:00:05Z';
+    const moving = message({ entityId: '1' });
+    const newLeg = message({ entityId: '2', speed: 0, occurredAt: later });
+
+    expect(recentlyMovingMission(fleetOf(moving, newLeg))!.id).toBe('1');
+    expect(recentlyMovingMission(fleetOf({ ...moving, speed: 0 }, newLeg))!.id).toBe('2');
+  });
+
+  it('ignores ambulances without a mission or without recent data', () => {
+    const idle = fleetOf(message({ targetType: null, destinationLatitude: null, destinationLongitude: null }));
+    const old = applyLocation(new Map(), location(), T0, T0 + 3_600_000);
+
+    expect(recentlyMovingMission(idle)).toBeNull();
+    expect(recentlyMovingMission(old)).toBeNull();
   });
 });

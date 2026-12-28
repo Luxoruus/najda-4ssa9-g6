@@ -107,6 +107,40 @@ describe('live tracking pages', () => {
     expect(socket.closed).toBe(true);
   });
 
+  async function push(fixture: ComponentFixture<unknown>, message: object): Promise<void> {
+    FakeSocket.last.onmessage!({ data: JSON.stringify(message) });
+    await settle(fixture);
+  }
+
+  const newLeg = {
+    messageType: 'ETA_UPDATED', entityType: 'AMBULANCE', entityId: '1', incidentId: '3', dispatchId: '7',
+    latitude: 36.808856, longitude: 10.159733, speed: 0, heading: 0, estimatedEtaSeconds: 245, arrived: false,
+    targetType: 'PATIENT', destinationLatitude: 36.799999, destinationLongitude: 10.185, arrivalNotified: false,
+  };
+
+  it('operator page selects a mission starting a leg, and respects « Fermer »', async () => {
+    const fixture = TestBed.createComponent(OperatorSupervision);
+    const element = fixture.nativeElement as HTMLElement;
+    await settle(fixture);
+    http.expectOne((r) => r.url === '/api/v1/tracking/ambulances/nearest').flush([]);
+    await settle(fixture);
+    expect(element.querySelector('app-telemetry-card')).toBeNull();
+
+    // le nouveau trajet est annoncé avant que l'ambulance ne roule
+    await push(fixture, { ...newLeg, occurredAt: new Date().toISOString() });
+    http.expectOne(ROUTE_URL).flush(route);
+    await settle(fixture);
+
+    expect(text(fixture)).toContain('Vers le patient');
+    expect(element.querySelector('app-telemetry-card')).not.toBeNull();
+
+    [...element.querySelectorAll('button')].find((b) => b.textContent!.includes('Fermer'))!.click();
+    await settle(fixture);
+    await push(fixture, { ...newLeg, speed: 15, occurredAt: new Date(Date.now() + 1000).toISOString() });
+
+    expect(element.querySelector('app-telemetry-card')).toBeNull();
+  });
+
   it('simulator sends the chosen leg, from the patient to the hospital', async () => {
     const fixture = TestBed.createComponent(OperatorSupervision);
     const element = fixture.nativeElement as HTMLElement;

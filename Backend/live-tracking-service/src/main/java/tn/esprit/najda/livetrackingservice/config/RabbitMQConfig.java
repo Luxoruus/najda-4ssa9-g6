@@ -27,6 +27,21 @@ public class RabbitMQConfig {
     @Value("${tracking.rabbitmq.queue.dispatch-assigned}")
     private String dispatchAssignedQueueName;
 
+    @Value("${tracking.rabbitmq.queue.ambulance-enroute}")
+    private String ambulanceEnRouteQueueName;
+
+    @Value("${tracking.rabbitmq.routing-key.ambulance-enroute}")
+    private String ambulanceEnRouteKey;
+
+    @Value("${tracking.rabbitmq.queue.leg-ended}")
+    private String legEndedQueueName;
+
+    @Value("${tracking.rabbitmq.routing-key.ambulance-onsite}")
+    private String ambulanceOnSiteKey;
+
+    @Value("${tracking.rabbitmq.routing-key.patient-delivered}")
+    private String patientDeliveredKey;
+
     @Value("${tracking.rabbitmq.queue.transport-started}")
     private String transportStartedQueueName;
 
@@ -72,6 +87,37 @@ public class RabbitMQConfig {
     @Bean
     public Queue dispatchAssignedQueue() {
         return QueueBuilder.durable(dispatchAssignedQueueName).build();
+    }
+
+    @Bean
+    public Queue ambulanceEnRouteQueue() {
+        return QueueBuilder.durable(ambulanceEnRouteQueueName).build();
+    }
+
+    @Bean
+    public Binding ambulanceEnRouteBinding(Queue ambulanceEnRouteQueue, TopicExchange dispatchExchange) {
+        return BindingBuilder.bind(ambulanceEnRouteQueue)
+                .to(dispatchExchange)
+                .with(ambulanceEnRouteKey);
+    }
+
+    @Bean
+    public Queue legEndedQueue() {
+        return QueueBuilder.durable(legEndedQueueName).build();
+    }
+
+    @Bean
+    public Binding ambulanceOnSiteBinding(Queue legEndedQueue, TopicExchange dispatchExchange) {
+        return BindingBuilder.bind(legEndedQueue)
+                .to(dispatchExchange)
+                .with(ambulanceOnSiteKey);
+    }
+
+    @Bean
+    public Binding patientDeliveredBinding(Queue legEndedQueue, TopicExchange dispatchExchange) {
+        return BindingBuilder.bind(legEndedQueue)
+                .to(dispatchExchange)
+                .with(patientDeliveredKey);
     }
 
     @Bean
