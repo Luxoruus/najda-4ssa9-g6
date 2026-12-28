@@ -1,0 +1,63 @@
+# Docker Compose du Hospital Service (lancement du service seul)
+#
+# Trois conteneurs :
+#   - mysql-hospital   : la base de donnees du service (hospital_db)
+#   - rabbitmq         : le broker de messages
+#   - hospital-service : l'image publiee sur Docker Hub (farahabidi5/hospital-service)
+#
+# Lancement : docker compose -f docker-compose.hospital.yml up
+# Arret     : docker compose -f docker-compose.hospital.yml down
+# Swagger   : http://localhost:8084/swagger-ui.html
+
+services:
+
+  # Base de donnees du service Hopital
+  mysql-hospital:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: hospital_db
+    ports:
+      - "3308:3306"            # 3308 sur le PC pour ne pas entrer en conflit avec un MySQL local
+    volumes:
+      - mysql-hospital-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  # Broker de messages (evenements Dispatch, Live Tracking, Incident)
+  rabbitmq:
+    image: rabbitmq:3-management
+    environment:
+      RABBITMQ_ERLANG_COOKIE: "najda-hospital-cookie"   # evite l'erreur de lecture du cookie Erlang (eacces)
+    ports:
+      - "5672:5672"            # protocole AMQP
+      - "15672:15672"          # interface web (guest / guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  # Le microservice Hopital
+  hospital-service:
+    image: farahabidi5/hospital-service:latest
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql-hospital:3306/hospital_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      RABBITMQ_HOST: rabbitmq
+      NAJDA_SECURITY_ENABLED: "false"   # Keycloak n'est pas dans cet ensemble
+      VITALS_ENABLED: "false"           # Health Monitoring n'est pas dans cet ensemble
+      EUREKA_CLIENT_ENABLED: "false"    # Eureka n'est pas dans cet ensemble
+    ports:
+      - "8084:8084"
+    # Le service attend que sa base et RabbitMQ soient prets avant de demarrer
+    depends_on:
+      mysql-hospital:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  mysql-hospital-data:
