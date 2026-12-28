@@ -130,7 +130,19 @@ mvnw test -Dtest=*ServiceTest,SecurityRulesTest,DataInitializerTest
 3. Keycloak : `cd Backend` puis `docker compose up -d keycloak` (port 8180). Sans Keycloak, mettre `najda.security.enabled=false` (voir Sécurité).
 4. Lancer `PatientServiceApplication` (port 8081). Les tables sont créées automatiquement.
 
-Image Docker : `docker build -t najda/patient-service .`
+## Image Docker
+
+L'image est construite avec le `Dockerfile` multi-stage de ce dossier (Maven compile le jar, puis une image `eclipse-temurin:17-jre` l'exécute) et publiée sur Docker Hub.
+
+- Docker Hub : https://hub.docker.com/r/nour511/najda-patient-service (tags `1.0` et `latest`)
+- Récupérer l'image :
+  ```
+  docker pull nour511/najda-patient-service:1.0
+  ```
+- La construire en local, depuis la racine du dépôt :
+  ```
+  docker build -t najda/patient-service ./Backend/patient-service
+  ```
 
 ## Captures
 
