@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,7 +11,7 @@ import { ManualFix, PlaceTarget, SimulatorPanel } from '../components/simulator-
 import { TelemetryCard } from '../components/telemetry-card';
 import { injectRoutePath } from '../data/route-path';
 import { LatLng, MANUAL_GPS_DEFAULT, PATIENT_PLACES, Place, TUNIS_CENTER } from '../data/tracking.models';
-import { activityOf } from '../data/tracking.state';
+import { activityOf, recentlyMovingMission } from '../data/tracking.state';
 import { TrackingStore } from '../data/tracking.store';
 import { MapCircle, MapDestination, MapPoint, TrackingMap } from '../map/tracking-map';
 
@@ -30,6 +30,8 @@ export class OperatorSupervision {
   protected readonly store = inject(TrackingStore);
 
   protected readonly selectedId = signal<string | null>(null);
+  /** « Fermer » a été cliqué : plus de sélection automatique */
+  private dismissed = false;
   /** Ce que le prochain clic sur la carte doit remplir */
   protected readonly picking = signal<'center' | PlaceTarget | null>(null);
   /** Champ du simulateur en attente d'un clic sur la carte */
@@ -87,6 +89,17 @@ export class OperatorSupervision {
 
   constructor() {
     this.store.connect({ kind: 'all' });
+    effect(() => {
+      const mission = recentlyMovingMission(this.store.fleet());
+      if (mission && !this.dismissed && untracked(this.selectedId) === null) {
+        this.selectedId.set(mission.id);
+      }
+    });
+  }
+
+  protected closeSelection(): void {
+    this.dismissed = true;
+    this.selectedId.set(null);
   }
 
   protected onMapClick(position: LatLng): void {

@@ -172,6 +172,17 @@ export function selectAmbulance(fleet: Fleet, subscription: Subscription): Ambul
   }
 }
 
+/**
+ * Mission à montrer d'office : parmi les ambulances en mission dont une donnée récente est arrivée,
+ * celle qui roule, puis la plus récemment vue (une nouvelle étape est encore à l'arrêt).
+ */
+export function recentlyMovingMission(fleet: Fleet): AmbulanceState | null {
+  const moving = (a: AmbulanceState) => (a.speed >= MOVING_SPEED_MPS ? 1 : 0);
+  return [...fleet.values()]
+    .filter((a) => a.trackingActive && a.destination && a.freshAt !== null)
+    .sort((a, b) => moving(b) - moving(a) || (b.lastSeenAt ?? 0) - (a.lastSeenAt ?? 0))[0] ?? null;
+}
+
 /** Temps à décompter depuis la dernière donnée */
 function tickedMs(state: AmbulanceState, now: number): number {
   if (state.freshAt === null || state.speed < MOVING_SPEED_MPS) {

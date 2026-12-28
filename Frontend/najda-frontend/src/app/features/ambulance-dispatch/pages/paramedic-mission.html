@@ -34,6 +34,18 @@
       <p class="empty-state">Le service Ambulance &amp; Dispatch est injoignable. Vérifiez qu'il est démarré sur le port 8085.</p>
     </mat-card>
   } @else if (mission(); as m) {
+    @if (countdown(); as c) {
+      <p class="sim-banner" role="status">
+        <mat-icon>timer</mat-icon> {{ simulationMessage(c.seconds, c.ambulanceId) }}
+      </p>
+    }
+    @if (missingHospitalPosition()) {
+      <p class="sim-banner warning" role="alert">
+        <mat-icon>warning</mat-icon>
+        Coordonnées de l'hôpital manquantes : aucun trajet simulé. Utilisez « Arrivé à l'hôpital » à l'arrivée.
+      </p>
+    }
+
     <mat-card appearance="outlined" class="hero-card">
       <div class="hero-top">
         <div>

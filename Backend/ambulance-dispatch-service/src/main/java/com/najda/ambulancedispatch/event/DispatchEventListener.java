@@ -7,6 +7,7 @@ import com.najda.ambulancedispatch.service.DispatchService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -18,6 +19,8 @@ import java.time.Instant;
 @RequiredArgsConstructor
 @Slf4j
 public class DispatchEventListener {
+
+    private static final int ARRIVAL_ATTEMPTS = 5;
 
     private final DispatchService dispatchService;
     private final ProcessedEventRepository processedEventRepository;
@@ -83,14 +86,33 @@ public class DispatchEventListener {
             markProcessed(event.eventId(), "AmbulanceArrived");
             return;
         }
-        dispatchService.handleAmbulanceArrived(
-                event.ambulanceId(),
-                event.dispatchId(),
-                event.incidentId(),
-                event.targetType(),
-                event.destinationId()
-        );
+        applyArrival(event);
         markProcessed(event.eventId(), "AmbulanceArrived");
+    }
+
+    /**
+     * Les positions arrivent en continu et modifient la même ambulance : en cas de conflit de
+     * version, l'arrivée est rejouée dans une nouvelle transaction. Si tous les essais échouent,
+     * l'exception remonte et RabbitMQ redélivre le message (aucune arrivée n'est perdue).
+     */
+    private void applyArrival(AmbulanceArrivedEvent event) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                dispatchService.handleAmbulanceArrived(
+                        event.ambulanceId(),
+                        event.dispatchId(),
+                        event.incidentId(),
+                        event.targetType(),
+                        event.destinationId()
+                );
+                return;
+            } catch (OptimisticLockingFailureException ex) {
+                if (attempt >= ARRIVAL_ATTEMPTS) {
+                    throw ex;
+                }
+                log.info("Conflit d'écriture sur l'arrivée (essai {}/{}) : {}", attempt, ARRIVAL_ATTEMPTS, ex.getMessage());
+            }
+        }
     }
 
     private boolean isDuplicate(String eventId) {

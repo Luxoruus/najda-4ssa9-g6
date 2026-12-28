@@ -282,7 +282,12 @@ public class DispatchService {
         dispatch.setStatus(targetStatus);
 
         switch (targetStatus) {
-            case EN_ROUTE -> dispatch.setEnRouteAt(now);
+            case EN_ROUTE -> {
+                dispatch.setEnRouteAt(now);
+                eventPublisher.publishDispatchEvent(
+                        "AmbulanceEnRoute", RabbitConfig.RK_AMBULANCE_ENROUTE, dispatch,
+                        "Ambulance " + ambulance.getPlateNumber() + " en route vers le patient #" + dispatch.getPatientId());
+            }
             case ON_SITE -> {
                 dispatch.setOnSiteAt(now);
                 ambulance.setLocation(GeoUtils.toPoint(dispatch.getPickupLat(), dispatch.getPickupLng()));

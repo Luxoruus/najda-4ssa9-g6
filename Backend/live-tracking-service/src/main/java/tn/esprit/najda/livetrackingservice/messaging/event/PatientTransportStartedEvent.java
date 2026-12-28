@@ -16,6 +16,8 @@ public record PatientTransportStartedEvent(
         String incidentId,
         String ambulanceId,
         String hospitalId,
+        Double ambulanceLatitude,
+        Double ambulanceLongitude,
         Double destinationLatitude,
         Double destinationLongitude,
         Instant occurredAt

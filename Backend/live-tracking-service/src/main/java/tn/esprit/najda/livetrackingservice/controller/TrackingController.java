@@ -13,6 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.najda.livetrackingservice.dto.*;
+import tn.esprit.najda.livetrackingservice.service.GpsSimulationService;
 import tn.esprit.najda.livetrackingservice.service.TrackingService;
 
 import java.util.List;
@@ -25,6 +26,7 @@ import java.util.List;
 public class TrackingController {
 
     private final TrackingService trackingService;
+    private final GpsSimulationService simulationService;
 
     @GetMapping("/ambulances/{ambulanceId}/location")
     @Operation(summary = "Get current location of an ambulance")
@@ -38,6 +40,8 @@ public class TrackingController {
             @PathVariable String ambulanceId,
             @Valid @RequestBody UpdateAmbulanceLocationRequest request
     ) {
+        // a manual position replaces the simulation, whose next step would otherwise overwrite it
+        simulationService.stopSimulation(ambulanceId);
         return ResponseEntity.ok(trackingService.updateAmbulanceLocation(ambulanceId, request));
     }
 
